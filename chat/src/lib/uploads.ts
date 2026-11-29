@@ -1,7 +1,7 @@
 import type { AttachedFile, AttachedImage } from './chatStore';
 import type { PrivatemodeClient } from './clientStore';
 import { translate } from './i18n';
-import { MAX_AUDIO_FILE_SIZE_BYTES } from './voiceRecording';
+import { MAX_AUDIO_FILE_SIZE_BYTES } from './transcriptionStore';
 
 export const SUPPORTED_IMAGE_TYPES = [
   'image/png',
@@ -51,9 +51,7 @@ export function fileInputAccept(
   supportsVision: boolean,
 ): string {
   return [
-    ...(supportsFileUploads
-      ? [...DOCUMENT_EXTENSIONS, 'audio/*', ...SUPPORTED_AUDIO_EXTENSIONS]
-      : []),
+    ...(supportsFileUploads ? [...DOCUMENT_EXTENSIONS, 'audio/*'] : []),
     ...(supportsVision ? SUPPORTED_IMAGE_TYPES : []),
   ].join(',');
 }

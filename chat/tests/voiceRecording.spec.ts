@@ -1,14 +1,11 @@
 import { expect, test } from '@playwright/test';
-import {
-  MAX_AUDIO_FILE_SIZE_BYTES,
-  startVoiceRecording,
-} from '../src/lib/voiceRecording';
+import { MAX_AUDIO_FILE_SIZE_BYTES } from '../src/lib/transcriptionStore';
+import { startVoiceRecording } from '../src/lib/voiceRecording';
 
 interface Microphone {
   stopped: boolean;
-  screenLocks: number;
-  screenReleases: number;
-  page: EventTarget & { visibilityState: string };
+  screenLocks: { released: boolean }[];
+  showPage: (visible: boolean) => void;
   recorder?: { endByItself: () => void; deliver: (size: number) => void };
 }
 
@@ -25,21 +22,34 @@ test.afterEach(() => {
 
 function installMicrophone(
   mimeType: string,
-  failure?: 'constructor' | 'start' | 'silentStop',
+  failure?: 'permission' | 'constructor' | 'start' | 'silentStop',
 ): Microphone {
+  const page = Object.assign(new EventTarget(), { visibilityState: 'visible' });
   const microphone: Microphone = {
     stopped: false,
-    screenLocks: 0,
-    screenReleases: 0,
-    page: Object.assign(new EventTarget(), { visibilityState: 'visible' }),
+    screenLocks: [],
+    showPage: (visible) => {
+      page.visibilityState = visible ? 'visible' : 'hidden';
+      if (!visible) {
+        for (const lock of microphone.screenLocks) lock.released = true;
+      }
+      page.dispatchEvent(new Event('visibilitychange'));
+    },
   };
   const stream = {
     getTracks: () => [{ stop: () => (microphone.stopped = true) }],
   };
+  const getUserMedia = async () => {
+    if (failure === 'permission') {
+      throw new DOMException('Permission denied', 'NotAllowedError');
+    }
+    return stream;
+  };
   const wakeLock = {
     request: async () => {
-      microphone.screenLocks++;
-      return { release: async () => void microphone.screenReleases++ };
+      const lock = { released: false };
+      microphone.screenLocks.push(lock);
+      return { release: async () => void (lock.released = true) };
     },
   };
   class FakeRecorder extends EventTarget {
@@ -80,7 +90,7 @@ function installMicrophone(
     }
   }
   Object.defineProperty(globalThis, 'navigator', {
-    value: { mediaDevices: { getUserMedia: async () => stream }, wakeLock },
+    value: { mediaDevices: { getUserMedia }, wakeLock },
     configurable: true,
   });
   Object.defineProperty(globalThis, 'MediaRecorder', {
@@ -88,7 +98,7 @@ function installMicrophone(
     configurable: true,
   });
   Object.defineProperty(globalThis, 'document', {
-    value: microphone.page,
+    value: page,
     configurable: true,
   });
   return microphone;
@@ -142,27 +152,45 @@ test('voice recordings return the file when the recorder ends by itself', async 
 });
 
 for (const failure of ['constructor', 'start'] as const) {
-  test(`voice recordings release the microphone when the recorder fails in ${failure}`, async () => {
+  test(`voice recordings release the microphone and screen when the recorder fails in ${failure}`, async () => {
     const microphone = installMicrophone('audio/webm', failure);
 
     await expect(startVoiceRecording()).rejects.toThrow();
     expect(microphone.stopped).toBe(true);
+    await expect
+      .poll(() => microphone.screenLocks.map((lock) => lock.released))
+      .toEqual([true]);
   });
 }
+
+test('voice recordings release the screen when the microphone is refused', async () => {
+  const microphone = installMicrophone('audio/webm', 'permission');
+
+  await expect(startVoiceRecording()).rejects.toThrow('Permission denied');
+  await expect
+    .poll(() => microphone.screenLocks.map((lock) => lock.released))
+    .toEqual([true]);
+});
 
 test('voice recordings keep the screen on until they finish', async () => {
   const microphone = installMicrophone('audio/webm');
   const recording = await startVoiceRecording();
-  await expect.poll(() => microphone.screenLocks).toBe(1);
+  expect(microphone.screenLocks).toHaveLength(1);
 
-  microphone.page.dispatchEvent(new Event('visibilitychange'));
-  await expect.poll(() => microphone.screenLocks).toBe(2);
+  microphone.showPage(false);
+  microphone.showPage(true);
+  expect(microphone.screenLocks.map((lock) => lock.released)).toEqual([
+    true,
+    false,
+  ]);
   recording.stop();
   await recording.file;
 
-  await expect.poll(() => microphone.screenReleases).toBe(1);
-  microphone.page.dispatchEvent(new Event('visibilitychange'));
-  expect(microphone.screenLocks).toBe(2);
+  await expect
+    .poll(() => microphone.screenLocks.map((lock) => lock.released))
+    .toEqual([true, true]);
+  microphone.showPage(true);
+  expect(microphone.screenLocks).toHaveLength(2);
 });
 
 test('voice recordings stop before they exceed the upload limit', async () => {
@@ -170,7 +198,8 @@ test('voice recordings stop before they exceed the upload limit', async () => {
   const recording = await startVoiceRecording();
 
   microphone.recorder!.deliver(MAX_AUDIO_FILE_SIZE_BYTES - 1024 * 1024);
-  await recording.file;
+  const file = await recording.file;
 
   expect(microphone.stopped).toBe(true);
+  expect(file.size).toBeLessThanOrEqual(MAX_AUDIO_FILE_SIZE_BYTES);
 });

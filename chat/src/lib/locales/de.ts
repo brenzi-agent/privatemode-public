@@ -79,7 +79,7 @@ export const de: Record<TranslationKey, string> = {
   'settings.apiKeyRemove': 'API-Schlüssel entfernen',
   'settings.webSearch': 'Websuche',
   'settings.webSearchDescription':
-    'Sind ein API-Schlüssel und dieses Token gespeichert, kann das Modell im Web suchen und Seiten lesen. Jeder Aufruf wartet auf deine Freigabe, ausser sein Chat erlaubt sie immer: mit dem Globus-Knopf oder von Beginn an mit der Option unten. Jede Suchanfrage und jede Seitenadresse geht im Klartext von diesem Browser an {host} und von dort an Suchmaschinen und Websites. Das Zugriffstoken von {host} wird nur in diesem Browser gespeichert.',
+    'Sind ein API-Schlüssel und dieses Token gespeichert, kann das Modell im Web suchen und Seiten lesen. Jeder Aufruf wartet auf deine Freigabe, ausser sein Chat erlaubt Webzugriffe ohne Nachfrage: mit dem Globus-Knopf oder von Beginn an mit der Option unten. Jede Suchanfrage und jede Seitenadresse geht im Klartext von diesem Browser an {host} und von dort an Suchmaschinen und Websites. Das Zugriffstoken von {host} wird nur in diesem Browser gespeichert.',
   'settings.webSearchToken': 'Zugriffstoken der Suche',
   'settings.webSearchTokenPlaceholder': 'Zugriffstoken einfügen',
   'settings.webSearchTokenActive':
@@ -197,11 +197,11 @@ export const de: Record<TranslationKey, string> = {
     'Während der Antworterstellung können keine Dateien angehängt werden',
   'chat.noFileUploadSupport':
     'Das ausgewählte Modell unterstützt keine Datei-Uploads',
-  'chat.recordVoice': 'Sprachnachricht aufnehmen',
+  'chat.recordVoice': 'Sprachaufnahme starten',
   'chat.stopRecording': 'Aufnahme beenden',
   'chat.stopRecordingFirst': 'Beende zuerst die Aufnahme',
   'chat.recordingDiscarded': 'Die Sprachaufnahme wurde verworfen.',
-  'chat.recordingFailed': '{name} konnte nicht transkribiert werden.',
+  'chat.recordingFailed': '{name} ist noch nicht angehängt.',
   'chat.retryTranscription': 'Erneut versuchen',
   'chat.discardRecording': 'Verwerfen',
   'chat.cannotTakePhotosGenerating':

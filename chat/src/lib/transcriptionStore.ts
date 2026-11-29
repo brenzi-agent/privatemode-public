@@ -2,6 +2,7 @@ import { writable } from 'svelte/store';
 import type { Model } from './clientStore';
 
 export const DEFAULT_TRANSCRIPTION_MODEL_ID = 'whisper-large-v3';
+export const MAX_AUDIO_FILE_SIZE_BYTES = 50 * 1024 * 1024;
 export const TRANSCRIPTION_TASK = 'transcribe';
 
 const STORAGE_KEY = 'privatemode_transcription_model';

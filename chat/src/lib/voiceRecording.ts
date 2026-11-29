@@ -1,6 +1,5 @@
 import { writable } from 'svelte/store';
-
-export const MAX_AUDIO_FILE_SIZE_BYTES = 50 * 1024 * 1024;
+import { MAX_AUDIO_FILE_SIZE_BYTES } from './transcriptionStore';
 
 const MAX_RECORDING_MS = 59 * 60 * 1000;
 const MAX_RECORDING_BYTES = MAX_AUDIO_FILE_SIZE_BYTES - 1024 * 1024;
@@ -32,9 +31,17 @@ function keepScreenOn(): () => void {
 }
 
 export async function startVoiceRecording(): Promise<VoiceRecording> {
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  const releaseScreen = keepScreenOn();
+  let stream: MediaStream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  } catch (error) {
+    releaseScreen();
+    throw error;
+  }
   const release = () => {
     for (const track of stream.getTracks()) track.stop();
+    releaseScreen();
   };
   try {
     const recorder = new MediaRecorder(stream, {
@@ -54,7 +61,6 @@ export async function startVoiceRecording(): Promise<VoiceRecording> {
       finished = true;
       clearTimeout(limit);
       release();
-      releaseScreen();
       const type = recorder.mimeType.split(';')[0] || 'audio/webm';
       const time = startedAt.toTimeString().slice(0, 8).replaceAll(':', '-');
       const name = `voice-recording-${time}.${type.split('/')[1]}`;
@@ -74,7 +80,6 @@ export async function startVoiceRecording(): Promise<VoiceRecording> {
     recorder.addEventListener('stop', finish, { once: true });
     recorder.start(CHUNK_MS);
     const limit = setTimeout(stop, MAX_RECORDING_MS);
-    const releaseScreen = keepScreenOn();
     return { file, stop };
   } catch (error) {
     release();

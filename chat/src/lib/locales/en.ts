@@ -73,7 +73,7 @@ export const en = {
   'settings.apiKeyRemove': 'Remove API key',
   'settings.webSearch': 'Web search',
   'settings.webSearchDescription':
-    'With an API key and this token saved, the model can search the web and read pages. Each call waits for your approval, unless its chat always allows them: with the globe button, or from its start with the option below. Each query and page address goes in plain text from this browser to {host} and from there to search engines and websites. The access token of {host} is stored in this browser only.',
+    'With an API key and this token saved, the model can search the web and read pages. Each call waits for your approval, unless its chat allows web access without asking: with the globe button, or from its start with the option below. Each query and page address goes in plain text from this browser to {host} and from there to search engines and websites. The access token of {host} is stored in this browser only.',
   'settings.webSearchToken': 'Search access token',
   'settings.webSearchTokenPlaceholder': 'Paste the access token',
   'settings.webSearchTokenActive': 'An access token is saved in this browser.',
@@ -186,7 +186,7 @@ export const en = {
   'chat.stopRecording': 'Stop recording',
   'chat.stopRecordingFirst': 'Stop the recording first',
   'chat.recordingDiscarded': 'The voice recording was discarded.',
-  'chat.recordingFailed': '{name} could not be transcribed.',
+  'chat.recordingFailed': '{name} is not attached yet.',
   'chat.retryTranscription': 'Try again',
   'chat.discardRecording': 'Discard',
   'chat.cannotTakePhotosGenerating': 'Cannot take photos while generating',

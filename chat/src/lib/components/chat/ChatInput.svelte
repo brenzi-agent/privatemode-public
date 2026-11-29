@@ -241,11 +241,13 @@
             : $t('chat.attachFiles');
   $: imageButtonTitle = $isLimitedMode
     ? $t('chat.signInUploads')
-    : answerRunning
-      ? $t('chat.cannotTakePhotosGenerating')
-      : !supportsVision
-        ? $t('chat.noImageSupport')
-        : $t('chat.takePhoto');
+    : isUploading
+      ? $t('chat.uploading')
+      : answerRunning
+        ? $t('chat.cannotTakePhotosGenerating')
+        : !supportsVision
+          ? $t('chat.noImageSupport')
+          : $t('chat.takePhoto');
   $: audioButtonTitle = $isLimitedMode
     ? $t('chat.signInUploads')
     : isUploadingAudio
@@ -405,7 +407,7 @@
   }
 
   async function transcribeRecording(file: globalThis.File) {
-    const transcribed = await uploadAudioFiles([file]);
+    const transcribed = (await uploadAudioFiles([file])) && mounted;
     failedRecordings.update((files) => {
       const others = files.filter((failed) => failed !== file);
       return transcribed ? others : [...others, file];
@@ -611,27 +613,30 @@
         {/each}
       </div>
     {/if}
-    {#each $failedRecordings as file (file)}
-      <div
-        class="failed-recording"
-        role="alert"
-      >
-        <span>{$t('chat.recordingFailed', { name: file.name })}</span>
-        <button
-          type="button"
-          disabled={isUploadingAudio}
-          onclick={() => transcribeRecording(file)}
-          >{$t('chat.retryTranscription')}</button
+    {#if !$isLimitedMode}
+      {#each $failedRecordings as file (file)}
+        <div
+          class="failed-recording"
+          role="alert"
         >
-        <button
-          type="button"
-          onclick={() =>
-            failedRecordings.update((files) =>
-              files.filter((failed) => failed !== file),
-            )}>{$t('chat.discardRecording')}</button
-        >
-      </div>
-    {/each}
+          <span>{$t('chat.recordingFailed', { name: file.name })}</span>
+          <button
+            type="button"
+            disabled={isUploadingAudio || answerRunning}
+            onclick={() => transcribeRecording(file)}
+            >{$t('chat.retryTranscription')}</button
+          >
+          <button
+            type="button"
+            disabled={isUploadingAudio}
+            onclick={() =>
+              failedRecordings.update((files) =>
+                files.filter((failed) => failed !== file),
+              )}>{$t('chat.discardRecording')}</button
+          >
+        </div>
+      {/each}
+    {/if}
     <textarea
       bind:this={textarea}
       bind:value={message}
