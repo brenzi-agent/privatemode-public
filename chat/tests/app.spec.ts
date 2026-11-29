@@ -961,3 +961,29 @@ test.describe('Answer markup', () => {
     await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
   });
 });
+
+test.describe('Settings secrets', () => {
+  test.beforeEach(async ({ page }) => {
+    await web.resetApp(page);
+    await page.locator('a[href="/settings"]').click();
+  });
+
+  for (const [heading, label] of [
+    ['API key', 'API key'],
+    ['Web search', 'Search access token'],
+  ]) {
+    test(`should give the ${label} field its own row`, async ({ page }) => {
+      const section = settingsSection(page, heading);
+      const input = await section.getByLabel(label).boundingBox();
+      const save = await section
+        .getByRole('button', { name: 'Save' })
+        .boundingBox();
+      const area = await section.boundingBox();
+      expect(input).not.toBeNull();
+      expect(save).not.toBeNull();
+      expect(area).not.toBeNull();
+      expect(input!.width).toBeGreaterThan(area!.width * 0.8);
+      expect(save!.y).toBeGreaterThanOrEqual(input!.y + input!.height);
+    });
+  }
+});

@@ -414,12 +414,13 @@
 
   .secret-form {
     display: flex;
+    flex-direction: column;
     gap: 8px;
   }
 
   .secret-input {
-    flex: 1;
-    min-width: 0;
+    box-sizing: border-box;
+    width: 100%;
     padding: 10px 12px;
     background: var(--color-bg-surface);
     color: var(--color-text-heading);
@@ -429,8 +430,9 @@
     font-family: 'Inter Variable', sans-serif;
   }
 
-  .secret-save {
+  .secret-form .secret-save {
     width: auto;
+    align-self: flex-start;
   }
 
   .secret-save:disabled {
