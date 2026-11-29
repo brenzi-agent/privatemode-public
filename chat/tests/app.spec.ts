@@ -1053,8 +1053,6 @@ test.describe('Invite link', () => {
     await page.evaluate(() =>
       localStorage.setItem('privatemode_api_key', 'pm-old'),
     );
-    await page.reload();
-    await web.waitForAppReady(page);
     const answers = ['dismiss', 'accept'];
     const dialogs: string[] = [];
     page.on('dialog', async (dialog) => {
@@ -1063,16 +1061,19 @@ test.describe('Invite link', () => {
       else await dialog.dismiss();
     });
 
-    await page.goto('/#api-key=pm-new');
-    await expect.poll(() => new URL(page.url()).hash).toBe('');
+    await page.goto('/settings#api-key=pm-new');
     await expect.poll(() => dialogs.length).toBe(1);
+    expect(new URL(page.url()).hash).toBe('');
     expect((await stored(page)).apiKey).toBe('pm-old');
 
-    await page.goto('/#api-key=pm-newer');
+    await page.evaluate(() => {
+      location.hash = 'api-key=pm-newer';
+    });
     await expect
       .poll(async () => (await stored(page)).apiKey)
       .toBe('pm-newer');
     expect(dialogs).toHaveLength(2);
+    expect(new URL(page.url()).hash).toBe('');
   });
 
   test('should keep links in answers from saving keys', async ({ page }) => {
