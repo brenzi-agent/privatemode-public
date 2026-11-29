@@ -1194,3 +1194,27 @@ test.describe('Invite link', () => {
       .toBe(`${origin}/#api-key=pm-share&search-token=share+token`);
   });
 });
+
+test.describe('Composer on a phone', () => {
+  test.use({ viewport: { width: 360, height: 740 } });
+
+  test('should keep the send button inside the composer with all controls', async ({
+    page,
+  }) => {
+    await web.resetApp(page);
+    await page.locator('.left-buttons').evaluate((controls) => {
+      const control = controls.querySelector('button')!;
+      for (let i = 0; i < 3; i++) controls.append(control.cloneNode(true));
+    });
+    const composer = await page.locator('.chat-input-wrapper').boundingBox();
+    const send = await page
+      .getByRole('button', { name: 'Send message' })
+      .boundingBox();
+    const sendEnd = send!.x + send!.width;
+    const composerEnd = composer!.x + composer!.width;
+
+    expect(sendEnd, `send ends at ${sendEnd}, composer at ${composerEnd}`)
+      .toBeLessThanOrEqual(composerEnd);
+    expect(composerEnd).toBeLessThanOrEqual(360);
+  });
+});

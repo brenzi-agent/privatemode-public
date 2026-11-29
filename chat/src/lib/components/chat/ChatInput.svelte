@@ -897,8 +897,9 @@
 
   .button-row {
     display: flex;
-    justify-content: space-between;
+    flex-wrap: wrap;
     align-items: center;
+    row-gap: 0.25rem;
   }
 
   .left-buttons {
@@ -911,6 +912,7 @@
     display: flex;
     align-items: center;
     gap: 0.5rem;
+    margin-left: auto;
   }
 
   .attach-button {
