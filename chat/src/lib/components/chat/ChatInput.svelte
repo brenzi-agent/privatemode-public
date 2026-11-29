@@ -372,6 +372,24 @@
     });
   }
 
+  function takePhoto() {
+    if (supportsVision) {
+      imageInput?.click();
+      return;
+    }
+    showToast(
+      $t('chat.photoNeedsVision', {
+        model: activeModel
+          ? (modelConfig[activeModel]?.displayName ?? activeModel)
+          : '',
+        models: Object.values(modelConfig)
+          .filter((config) => config.supportsVision)
+          .map((config) => config.displayName)
+          .join(', '),
+      }),
+    );
+  }
+
   function showRecordingError(error: unknown) {
     const name = error instanceof DOMException ? error.name : '';
     showErrorToast(
@@ -720,13 +738,13 @@
               onError={showRecordingError}
             />
           {/if}
-          {#if supportsVision && coarsePointer}
+          {#if coarsePointer}
             <Tooltip text={imageButtonTitle}>
               <button
                 class="attach-button"
                 type="button"
                 disabled={answerRunning || isUploading}
-                onclick={() => imageInput?.click()}
+                onclick={takePhoto}
               >
                 <Camera size={18} />
                 <span class="attach-label">{$t('chat.takePhoto')}</span>

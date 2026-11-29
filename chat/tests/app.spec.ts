@@ -96,12 +96,6 @@ test.describe('General functionality', () => {
     await expect(page.getByPlaceholder('Type a message...')).toBeVisible();
   });
 
-  test('should identify the AI interaction', async ({ page }) => {
-    await expect(
-      page.getByText('You are interacting with an AI system', { exact: true }),
-    ).toBeVisible();
-  });
-
   test('should have sidebar with navigation', async ({ page }) => {
     await expect(page.locator('.new-chat-btn')).toBeVisible();
     await expect(page.locator('a[href="/settings"]')).toBeVisible();

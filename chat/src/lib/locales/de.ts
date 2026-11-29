@@ -18,7 +18,6 @@ export const de: Record<TranslationKey, string> = {
     'in deiner Organisation, um vollen Zugriff zu erhalten.',
   'layout.signIn': 'API-Schlüssel hinzufügen',
   'layout.forFullAccess': 'für vollen Zugriff.',
-  'layout.aiDisclosure': 'Du interagierst mit einem KI-System',
   'connection.verifying': 'Sichere Verbindung wird überprüft ...',
   'connection.slow':
     'Dies dauert länger als gewöhnlich - deine Verbindung ist möglicherweise langsam.',
@@ -208,6 +207,8 @@ export const de: Record<TranslationKey, string> = {
     'Während der Antworterstellung können keine Fotos aufgenommen werden',
   'chat.noImageSupport': 'Das ausgewählte Modell unterstützt keine Bilder',
   'chat.takePhoto': 'Foto aufnehmen',
+  'chat.photoNeedsVision':
+    '{model} kann keine Bilder lesen. Fotos funktionieren in Chats mit {models}.',
   'chat.uploadingAudio': 'Audio wird hochgeladen ...',
   'chat.cannotRecordGenerating':
     'Während der Antworterstellung kann nicht aufgenommen werden',

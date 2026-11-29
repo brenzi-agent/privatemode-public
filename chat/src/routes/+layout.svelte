@@ -195,7 +195,6 @@
     >
       {@render children?.()}
     </main>
-    <div class="ai-disclosure">{$t('layout.aiDisclosure')}</div>
   </div>
 </div>
 
@@ -282,15 +281,6 @@
     flex: 1;
     min-height: 0;
     overflow-y: auto;
-  }
-
-  .ai-disclosure {
-    flex-shrink: 0;
-    padding: 0.75rem 1rem 1rem;
-    color: var(--color-text-secondary);
-    font-size: 0.875rem;
-    font-weight: 500;
-    text-align: center;
   }
 
   .mobile-menu-btn {

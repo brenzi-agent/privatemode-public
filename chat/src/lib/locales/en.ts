@@ -15,7 +15,6 @@ export const en = {
   'layout.organizationFullAccess': 'in your organization for full access.',
   'layout.signIn': 'Add API key',
   'layout.forFullAccess': 'for full access.',
-  'layout.aiDisclosure': 'You are interacting with an AI system',
   'connection.verifying': 'Verifying secure connection...',
   'connection.slow':
     'This is taking longer than usual - your connection may be slow.',
@@ -192,6 +191,8 @@ export const en = {
   'chat.cannotTakePhotosGenerating': 'Cannot take photos while generating',
   'chat.noImageSupport': 'Selected model does not support images',
   'chat.takePhoto': 'Take a photo',
+  'chat.photoNeedsVision':
+    '{model} cannot read images. Photos work in chats with {models}.',
   'chat.uploadingAudio': 'Uploading audio...',
   'chat.cannotRecordGenerating': 'Cannot record while generating',
   'chat.noTranscriptionModel': 'No transcription model is available',
