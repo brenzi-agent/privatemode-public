@@ -62,7 +62,9 @@ const HIDDEN_CHARACTERS =
 function visibleText(value: unknown): string | undefined {
   if (typeof value !== 'string') return undefined;
   const text = value.normalize('NFC').replace(/\p{Zs}/gu, ' ').trim();
-  return text !== '' && !HIDDEN_CHARACTERS.test(text) ? text : undefined;
+  return text !== '' && !HIDDEN_CHARACTERS.test(text.normalize('NFD'))
+    ? text
+    : undefined;
 }
 
 function isTimeRange(value: unknown): value is TimeRange {
