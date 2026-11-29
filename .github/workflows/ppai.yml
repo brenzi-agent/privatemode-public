@@ -6,25 +6,65 @@ on:
       - ab/api-key-auth
   workflow_dispatch:
 
-permissions:
-  contents: write
+permissions: {}
 
 jobs:
   web-app:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: cachix/install-nix-action@v31
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          extra_nix_config: accept-flake-config = true
+          persist-credentials: false
 
-      - name: Build the web app
-        run: nix build .#privatemode-chat -L
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086
+
+      - name: Build the web app and its WebAssembly module from source
+        env:
+          VITE_WASM_URL: /privatemode.wasm
+        run: ./scripts/build-web-app.sh --local
+
+      - name: Stage the web app with its licenses
+        run: |
+          cp -r --no-preserve=mode result/share site
+          cp LICENSE LICENSE.MIT site/
+          test -s site/licenses.md
+          test -s site/privatemode.wasm
+
+      - name: Check, lint and test the web app
+        run: |
+          nix build .#sdk.js -o sdk-js -L
+          ln -s "$PWD/sdk-js/share/dist" sdk/js/dist
+          python3 -I - site > serve.log 2>&1 <<'EOF' &
+          import functools, http.server, mimetypes, os, sys
+          mimetypes.add_type('application/wasm', '.wasm')
+          class Handler(http.server.SimpleHTTPRequestHandler):
+              def send_head(self):
+                  if not os.path.isfile(self.translate_path(self.path)):
+                      self.path = '/index.html'
+                  return super().send_head()
+          handler = functools.partial(Handler, directory=sys.argv[1])
+          server = http.server.ThreadingHTTPServer(('127.0.0.1', 4173), handler)
+          server.serve_forever()
+          EOF
+          nix shell .#nodejs_26 .#pnpm_12 --command bash -euo pipefail -c '
+            pnpm --dir sdk/js install --frozen-lockfile
+            cd chat
+            pnpm install --frozen-lockfile
+            pnpm check
+            pnpm lint
+            pnpm exec playwright install chromium --with-deps
+            BASE_URL=http://127.0.0.1:4173 WEB_APP_DIR=../site \
+              pnpm exec playwright test --reporter=list \
+              --grep-invert "Model interaction"
+          '
 
       - name: Pack the web app
         run: |
-          tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -C result/share -cf - . | gzip -n > privatemode-chat.tar.gz
+          tar --sort=name --mtime="@$(git log -1 --format=%ct)" \
+            --owner=0 --group=0 --numeric-owner -C site -cf - . \
+            | gzip -n > privatemode-chat.tar.gz
           sha256sum privatemode-chat.tar.gz | tee privatemode-chat.tar.gz.sha256
 
       - name: Publish the web app
@@ -32,6 +72,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "ppai-${GITHUB_SHA::12}" privatemode-chat.tar.gz privatemode-chat.tar.gz.sha256 \
+            --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
             --title "ppai ${GITHUB_SHA::12}" \
             --notes "Privatemode web app with API key sign-in, built from ${GITHUB_SHA}."

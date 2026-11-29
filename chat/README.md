@@ -86,13 +86,7 @@ The artifacts will then be in `result/share`.
 
 ## CI
 
-When making changes to the web app in the PR, a preview version is
-deployed to Cloudflare pages, using test credentials for integrated
-services such as Clerk. On releases, a live version of the app is
-deployed.
-
-After the deployment is live, the aforementioned tests are run against
-it.
-
-The preview deployments are auto-removed when the corresponding PR is
-closed.
+`.github/workflows/ppai.yml` builds the app and its WebAssembly module
+from source with `scripts/build-web-app.sh --local`, checks, lints and
+tests it, and publishes it with its licenses as the release
+`ppai-<commit>`.
