@@ -31,6 +31,7 @@ export default defineConfig({
     dedupe: ['openai'],
   },
   build: {
+    license: { fileName: 'licenses.md' },
     rollupOptions: {
       // The JS SDK uses dynamic import() for Node-only modules behind a runtime browser check.
       // Suppress Vite's externalization warnings for these.
