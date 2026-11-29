@@ -137,6 +137,7 @@ export const de: Record<TranslationKey, string> = {
   'chat.branchFromHere': 'Ab hier abzweigen',
   'chat.thinking': 'Denkt nach',
   'chat.thoughtFor': '{duration} nachgedacht',
+  'chat.thought': 'Nachgedacht',
   'chat.second': '{count} Sekunde',
   'chat.seconds': '{count} Sekunden',
   'chat.thinkingToggle':
@@ -199,7 +200,6 @@ export const de: Record<TranslationKey, string> = {
   'chat.recordVoice': 'Sprachaufnahme starten',
   'chat.stopRecording': 'Aufnahme beenden',
   'chat.stopRecordingFirst': 'Beende zuerst die Aufnahme',
-  'chat.recordingDiscarded': 'Die Sprachaufnahme wurde verworfen.',
   'chat.recordingFailed': '{name} ist noch nicht angehängt.',
   'chat.retryTranscription': 'Erneut versuchen',
   'chat.discardRecording': 'Verwerfen',

@@ -7,10 +7,10 @@ const CHUNK_MS = 1000;
 const STOP_TIMEOUT_MS = 2000;
 const AUDIO_BITS_PER_SECOND = 32_000;
 
-export const failedRecordings = writable<globalThis.File[]>([]);
+export const unattachedRecordings = writable<globalThis.File[]>([]);
 
 export interface VoiceRecording {
-  file: Promise<globalThis.File>;
+  recorded: Promise<globalThis.File>;
   stop: () => void;
 }
 
@@ -48,7 +48,7 @@ export async function startVoiceRecording(): Promise<VoiceRecording> {
       audioBitsPerSecond: AUDIO_BITS_PER_SECOND,
     });
     let resolveFile: (file: globalThis.File) => void = () => {};
-    const file = new Promise<globalThis.File>((resolve) => {
+    const recorded = new Promise<globalThis.File>((resolve) => {
       resolveFile = resolve;
     });
     const chunks: Blob[] = [];
@@ -80,7 +80,7 @@ export async function startVoiceRecording(): Promise<VoiceRecording> {
     recorder.addEventListener('stop', finish, { once: true });
     recorder.start(CHUNK_MS);
     const limit = setTimeout(stop, MAX_RECORDING_MS);
-    return { file, stop };
+    return { recorded, stop };
   } catch (error) {
     release();
     throw error;

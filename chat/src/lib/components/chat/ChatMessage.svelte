@@ -6,19 +6,33 @@
   import ThoughtBlock from './ThoughtBlock.svelte';
   import ToolSteps from './ToolSteps.svelte';
   import type { Message, AttachedFile, AttachedImage } from '#lib/chatStore.js';
+  import type { ToolStep } from '#lib/chatRounds.js';
   import { t } from '#lib/i18n.js';
 
   export let message: Message & {
-    renderedContent: string;
-    renderedReasoning: string;
+    segments: {
+      renderedReasoning: string;
+      renderedContent: string;
+      steps: ToolStep[];
+    }[];
   };
   export let isLastStreaming: boolean;
   export let logo: string;
   export let onPreviewImage: (image: AttachedImage) => void;
   export let onPreviewTranscription: (file: AttachedFile) => void;
 
-  $: toolSteps = message.role === 'user' ? [] : (message.toolSteps ?? []);
-  $: awaitingApproval = toolSteps.some((step) => step.status === 'pending');
+  $: awaitingApproval = message.segments.some((segment) =>
+    segment.steps.some((step) => step.status === 'pending'),
+  );
+  $: lastThought = message.segments.findLastIndex(
+    (segment) => segment.renderedReasoning !== '',
+  );
+  $: lastSegment = message.segments[message.segments.length - 1];
+  $: waitingForText =
+    isLastStreaming &&
+    !awaitingApproval &&
+    lastSegment.renderedReasoning === '' &&
+    lastSegment.renderedContent === '';
 </script>
 
 <div
@@ -67,7 +81,27 @@
         {/if}
       </div>
     {/if}
-    {#if isLastStreaming && !message.content && !message.reasoning && !awaitingApproval}
+    {#each message.segments as segment, index (index)}
+      {#if message.role === 'assistant' && segment.renderedReasoning}
+        <ThoughtBlock
+          renderedReasoning={segment.renderedReasoning}
+          isStreaming={isLastStreaming && index === lastThought}
+          thoughtDurationMs={index === lastThought
+            ? message.thoughtDurationMs
+            : undefined}
+        />
+      {/if}
+      {#if segment.renderedContent}
+        <div class="message-content">
+          <!-- eslint-disable-next-line svelte/no-at-html-tags -- sanitized by DOMPurify in renderMarkdown -->
+          {@html segment.renderedContent}
+        </div>
+      {/if}
+      {#if segment.steps.length > 0}
+        <ToolSteps steps={segment.steps} />
+      {/if}
+    {/each}
+    {#if waitingForText}
       <div
         class="loading-indicator"
         role="status"
@@ -78,22 +112,6 @@
           aria-hidden="true"
         />
         <span class="sr-only">{$t('chat.generatingResponse')}</span>
-      </div>
-    {/if}
-    {#if message.role === 'assistant' && message.reasoning}
-      <ThoughtBlock
-        renderedReasoning={message.renderedReasoning}
-        isStreaming={isLastStreaming}
-        thoughtDurationMs={message.thoughtDurationMs}
-      />
-    {/if}
-    {#if toolSteps.length > 0}
-      <ToolSteps steps={toolSteps} />
-    {/if}
-    {#if message.content}
-      <div class="message-content">
-        <!-- eslint-disable-next-line svelte/no-at-html-tags -- sanitized by DOMPurify in renderMarkdown -->
-        {@html message.renderedContent}
       </div>
     {/if}
   </div>

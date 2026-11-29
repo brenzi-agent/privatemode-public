@@ -46,12 +46,21 @@ const DOCUMENT_EXTENSIONS = [
   '.rtf',
 ];
 
+const VIDEO_CONTAINER_EXTENSIONS = ['.mp4', '.mpeg', '.webm'];
+
 export function fileInputAccept(
   supportsFileUploads: boolean,
   supportsVision: boolean,
 ): string {
   return [
-    ...(supportsFileUploads ? [...DOCUMENT_EXTENSIONS, 'audio/*'] : []),
+    ...(supportsFileUploads
+      ? [
+          ...DOCUMENT_EXTENSIONS,
+          ...SUPPORTED_AUDIO_EXTENSIONS.filter(
+            (extension) => !VIDEO_CONTAINER_EXTENSIONS.includes(extension),
+          ),
+        ]
+      : []),
     ...(supportsVision ? SUPPORTED_IMAGE_TYPES : []),
   ].join(',');
 }

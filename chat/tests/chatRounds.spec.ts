@@ -1,7 +1,9 @@
 import { expect, test } from '@playwright/test';
 import type OpenAI from 'openai';
 import {
+  answerSegments,
   runChatRounds,
+  type AnswerPosition,
   type ChatRequest,
   type ToolDecision,
   type ToolStep,
@@ -282,4 +284,46 @@ test('chat rounds return the reasoning of a tool round to the model', async () =
     role: 'assistant',
     reasoning: 'Need current data.',
   });
+});
+
+test('chat rounds record where in the answer each web step happens', async () => {
+  const chat = harness([
+    [
+      { reasoning: 'Plan' } as unknown as Delta,
+      { content: 'Let me check.' },
+      searchCall('call-1', 'q'),
+    ],
+    [{ content: 'Answer' }],
+  ]);
+
+  await chat.start(async () => 'approve');
+
+  expect(chat.steps[0].at).toEqual({ content: 13, reasoning: 4 });
+});
+
+test('answer segments put the thoughts and text of each round before its web steps', () => {
+  const step = (id: string, at?: AnswerPosition): ToolStep => ({
+    id,
+    request: { tool: 'searxng_web_search', query: id },
+    status: 'done',
+    ...(at && { at }),
+  });
+  const first = step('first', { content: 13, reasoning: 4 });
+  const second = step('second', { content: 13, reasoning: 4 });
+
+  expect(
+    answerSegments('Let me check.\n\nAnswer', 'Plan\n\nRead results', [
+      first,
+      second,
+    ]),
+  ).toEqual([
+    { reasoning: 'Plan', content: 'Let me check.', steps: [first, second] },
+    { reasoning: '\n\nRead results', content: '\n\nAnswer', steps: [] },
+  ]);
+
+  const unplaced = step('unplaced');
+  expect(answerSegments('Answer', '', [unplaced])).toEqual([
+    { reasoning: '', content: '', steps: [unplaced] },
+    { reasoning: '', content: 'Answer', steps: [] },
+  ]);
 });

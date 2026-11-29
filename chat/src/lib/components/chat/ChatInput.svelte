@@ -19,7 +19,7 @@
   import TokenIndicator from './TokenIndicator.svelte';
   import ThinkingToggle from './ThinkingToggle.svelte';
   import RecordButton from './RecordButton.svelte';
-  import { failedRecordings } from '#lib/voiceRecording.js';
+  import { unattachedRecordings } from '#lib/voiceRecording.js';
   import WebSearchToggle from './WebSearchToggle.svelte';
   import {
     webAccessAllowedInNewChats,
@@ -28,7 +28,11 @@
   import { chatStore } from '#lib/chatStore.js';
   import type { AttachedFile, AttachedImage, Message } from '#lib/chatStore.js';
   import { countWords } from '#lib/chatStore.js';
-  import { ANONYMOUS_MAX_CHARACTERS, modelConfig } from '#lib/models.js';
+  import {
+    ANONYMOUS_MAX_CHARACTERS,
+    modelConfig,
+    type ModelInfo,
+  } from '#lib/models.js';
   import { isLimitedMode, openKeySettings } from '#lib/authStore.js';
   import {
     models as modelsStore,
@@ -377,16 +381,17 @@
       imageInput?.click();
       return;
     }
+    const visionModels = $modelsStore
+      .map((model) => modelConfig[model.id])
+      .filter((config): config is ModelInfo => config?.supportsVision === true)
+      .map((config) => config.displayName);
     showToast(
-      $t('chat.photoNeedsVision', {
-        model: activeModel
-          ? (modelConfig[activeModel]?.displayName ?? activeModel)
-          : '',
-        models: Object.values(modelConfig)
-          .filter((config) => config.supportsVision)
-          .map((config) => config.displayName)
-          .join(', '),
-      }),
+      activeModel && visionModels.length > 0
+        ? $t('chat.photoNeedsVision', {
+            model: modelConfig[activeModel]?.displayName ?? activeModel,
+            models: visionModels.join(', '),
+          })
+        : $t('chat.noImageSupport'),
     );
   }
 
@@ -426,7 +431,7 @@
 
   async function transcribeRecording(file: globalThis.File) {
     const transcribed = (await uploadAudioFiles([file])) && mounted;
-    failedRecordings.update((files) => {
+    unattachedRecordings.update((files) => {
       const others = files.filter((failed) => failed !== file);
       return transcribed ? others : [...others, file];
     });
@@ -632,7 +637,7 @@
       </div>
     {/if}
     {#if !$isLimitedMode}
-      {#each $failedRecordings as file (file)}
+      {#each $unattachedRecordings as file (file)}
         <div
           class="failed-recording"
           role="alert"
@@ -648,7 +653,7 @@
             type="button"
             disabled={isUploadingAudio}
             onclick={() =>
-              failedRecordings.update((files) =>
+              unattachedRecordings.update((files) =>
                 files.filter((failed) => failed !== file),
               )}>{$t('chat.discardRecording')}</button
           >
@@ -734,7 +739,6 @@
                 !selectedTranscriptionModel}
               onRecordingChange={(active) => (isRecording = active)}
               onRecorded={transcribeRecording}
-              onDiscarded={() => showToast($t('chat.recordingDiscarded'))}
               onError={showRecordingError}
             />
           {/if}

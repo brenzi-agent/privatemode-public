@@ -110,7 +110,7 @@ test('voice recordings return an audio file and release the microphone', async (
   expect(microphone.stopped).toBe(false);
 
   recording.stop();
-  const file = await recording.file;
+  const file = await recording.recorded;
 
   expect(microphone.stopped).toBe(true);
   expect(file.name).toMatch(/^voice-recording-\d{2}-\d{2}-\d{2}\.webm$/);
@@ -123,7 +123,7 @@ test('voice recordings finish when the recorder never reports its stop', async (
   const recording = await startVoiceRecording();
 
   recording.stop();
-  const file = await recording.file;
+  const file = await recording.recorded;
 
   expect(microphone.stopped).toBe(true);
   expect(file.type).toBe('audio/mp4');
@@ -133,7 +133,7 @@ test('voice recordings name the file by the recorded format', async () => {
   installMicrophone('audio/mp4');
   const recording = await startVoiceRecording();
   recording.stop();
-  const file = await recording.file;
+  const file = await recording.recorded;
 
   expect(file.name).toMatch(/\.mp4$/);
   expect(file.type).toBe('audio/mp4');
@@ -144,7 +144,7 @@ test('voice recordings return the file when the recorder ends by itself', async 
   const recording = await startVoiceRecording();
 
   microphone.recorder!.endByItself();
-  const file = await recording.file;
+  const file = await recording.recorded;
 
   expect(await file.text()).toBe('voice');
   expect(microphone.stopped).toBe(true);
@@ -184,7 +184,7 @@ test('voice recordings keep the screen on until they finish', async () => {
     false,
   ]);
   recording.stop();
-  await recording.file;
+  await recording.recorded;
 
   await expect
     .poll(() => microphone.screenLocks.map((lock) => lock.released))
@@ -198,7 +198,7 @@ test('voice recordings stop before they exceed the upload limit', async () => {
   const recording = await startVoiceRecording();
 
   microphone.recorder!.deliver(MAX_AUDIO_FILE_SIZE_BYTES - 1024 * 1024);
-  const file = await recording.file;
+  const file = await recording.recorded;
 
   expect(microphone.stopped).toBe(true);
   expect(file.size).toBeLessThanOrEqual(MAX_AUDIO_FILE_SIZE_BYTES);

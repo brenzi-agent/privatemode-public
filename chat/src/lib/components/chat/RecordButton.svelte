@@ -5,6 +5,7 @@
   import { t } from '#lib/i18n.js';
   import {
     startVoiceRecording,
+    unattachedRecordings,
     type VoiceRecording,
   } from '#lib/voiceRecording.js';
 
@@ -13,14 +14,12 @@
     disabled,
     onRecordingChange,
     onRecorded,
-    onDiscarded,
     onError,
   }: {
     tooltip: string;
     disabled: boolean;
     onRecordingChange: (recording: boolean) => void;
     onRecorded: (file: globalThis.File) => void;
-    onDiscarded: () => void;
     onError: (error: unknown) => void;
   } = $props();
 
@@ -64,10 +63,13 @@
     phase = { name: 'recording', recording, startedAt: now };
     onRecordingChange(true);
     ticker = setInterval(() => (now = Date.now()), 1000);
-    const file = await recording.file;
+    const file = await recording.recorded;
     clearInterval(ticker);
     phase = { name: 'idle' };
-    if (destroyed) return;
+    if (destroyed) {
+      unattachedRecordings.update((files) => [...files, file]);
+      return;
+    }
     onRecordingChange(false);
     onRecorded(file);
   }
@@ -89,7 +91,6 @@
     if (phase.name !== 'recording') return;
     phase.recording.stop();
     onRecordingChange(false);
-    onDiscarded();
   });
 </script>
 

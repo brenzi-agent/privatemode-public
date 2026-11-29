@@ -129,6 +129,7 @@ export const en = {
   'chat.branchFromHere': 'Branch off from here',
   'chat.thinking': 'Thinking',
   'chat.thoughtFor': 'Thought for {duration}',
+  'chat.thought': 'Thought',
   'chat.second': '{count} second',
   'chat.seconds': '{count} seconds',
   'chat.thinkingToggle':
@@ -184,7 +185,6 @@ export const en = {
   'chat.recordVoice': 'Record voice',
   'chat.stopRecording': 'Stop recording',
   'chat.stopRecordingFirst': 'Stop the recording first',
-  'chat.recordingDiscarded': 'The voice recording was discarded.',
   'chat.recordingFailed': '{name} is not attached yet.',
   'chat.retryTranscription': 'Try again',
   'chat.discardRecording': 'Discard',

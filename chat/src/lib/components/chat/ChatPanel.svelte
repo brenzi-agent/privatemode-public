@@ -5,6 +5,7 @@
   import TranscriptionPreviewModal from '../common/TranscriptionPreviewModal.svelte';
   import EmptyState from './EmptyState.svelte';
   import ChatMessage from './ChatMessage.svelte';
+  import { answerSegments } from '#lib/chatRounds.js';
   import { renderMarkdown } from '#lib/markdown.js';
   import logoDark from '#lib/assets/favicon-dark.svg';
   import logoLight from '#lib/assets/favicon-light.svg';
@@ -34,10 +35,22 @@
       msg.isError && msg.content.startsWith('Error: ')
         ? msg.content.slice('Error: '.length)
         : msg.content;
+    const segments = answerSegments(
+      msg.isError ? '' : displayContent,
+      msg.reasoning || '',
+      msg.role === 'user' ? [] : (msg.toolSteps ?? []),
+    );
     return {
       ...msg,
-      renderedContent: renderMarkdown(displayContent),
-      renderedReasoning: renderMarkdown(msg.reasoning || ''),
+      segments: segments.map((segment, index) => ({
+        steps: segment.steps,
+        renderedReasoning: renderMarkdown(segment.reasoning),
+        renderedContent: renderMarkdown(
+          msg.isError && index === segments.length - 1
+            ? displayContent
+            : segment.content,
+        ),
+      })),
     };
   });
 

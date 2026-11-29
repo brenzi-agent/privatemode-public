@@ -3,10 +3,22 @@ import type { ParsedWebToolCall, WebToolRequest } from './webTools';
 
 type StatusWithoutError = 'pending' | 'running' | 'done' | 'declined';
 
-export type ToolStep = { id: string; request: WebToolRequest } & (
-  | { status: StatusWithoutError }
-  | { status: 'failed'; error: string }
-);
+export interface AnswerPosition {
+  content: number;
+  reasoning: number;
+}
+
+export type ToolStep = {
+  id: string;
+  request: WebToolRequest;
+  at?: AnswerPosition;
+} & ({ status: StatusWithoutError } | { status: 'failed'; error: string });
+
+export interface AnswerSegment {
+  reasoning: string;
+  content: string;
+  steps: ToolStep[];
+}
 
 export type ToolStepStatus = ToolStep['status'];
 
@@ -63,16 +75,44 @@ export function settleToolSteps(steps: ToolStep[]): ToolStep[] {
   return steps.map(
     (step): ToolStep =>
       step.status === 'pending'
-        ? { id: step.id, request: step.request, status: 'declined' }
+        ? { ...step, status: 'declined' }
         : step.status === 'running'
-          ? {
-              id: step.id,
-              request: step.request,
-              status: 'failed',
-              error: STOPPED,
-            }
+          ? { ...step, status: 'failed', error: STOPPED }
           : step,
   );
+}
+
+export function answerSegments(
+  content: string,
+  reasoning: string,
+  steps: ToolStep[],
+): AnswerSegment[] {
+  const segments: AnswerSegment[] = [];
+  let start: AnswerPosition = { content: 0, reasoning: 0 };
+  for (const step of steps) {
+    const at = step.at ?? start;
+    const previous = segments.at(-1);
+    if (
+      previous &&
+      at.content === start.content &&
+      at.reasoning === start.reasoning
+    ) {
+      previous.steps.push(step);
+      continue;
+    }
+    segments.push({
+      reasoning: reasoning.slice(start.reasoning, at.reasoning),
+      content: content.slice(start.content, at.content),
+      steps: [step],
+    });
+    start = at;
+  }
+  segments.push({
+    reasoning: reasoning.slice(start.reasoning),
+    content: content.slice(start.content),
+    steps: [],
+  });
+  return segments;
 }
 
 export async function runChatRounds(
@@ -102,7 +142,11 @@ export async function runChatRounds(
     if ('invalid' in parsed) {
       return `The call of ${name} was refused: ${parsed.invalid}.`;
     }
-    const step = { id: crypto.randomUUID(), request: parsed.request };
+    const step = {
+      id: crypto.randomUUID(),
+      request: parsed.request,
+      at: { content: content.length, reasoning: reasoning.length },
+    };
     const pending: ToolStep = { ...step, status: 'pending' };
     steps = [...steps, pending];
     onSteps(steps);

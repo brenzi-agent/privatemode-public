@@ -35,7 +35,7 @@
           duration: formatThoughtDuration(thoughtDurationMs),
         })}
       {:else}
-        {$t('chat.thinking')}
+        {$t('chat.thought')}
       {/if}
     </span>
   </summary>

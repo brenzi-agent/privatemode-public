@@ -96,6 +96,22 @@ test.describe('General functionality', () => {
     await expect(page.getByPlaceholder('Type a message...')).toBeVisible();
   });
 
+  test('should offer files without video in the attachment picker', async ({
+    page,
+  }) => {
+    const accept = await page
+      .locator('input[type="file"][accept*=".md"]')
+      .getAttribute('accept');
+    const types = accept!.split(',');
+
+    expect(types).toEqual(expect.arrayContaining(['.pdf', '.mp3']));
+    expect(
+      types.filter((type) =>
+        /^(video\/|audio\/\*)|^\.(mp4|mpeg|webm|mov)$/.test(type),
+      ),
+    ).toEqual([]);
+  });
+
   test('should have sidebar with navigation', async ({ page }) => {
     await expect(page.locator('.new-chat-btn')).toBeVisible();
     await expect(page.locator('a[href="/settings"]')).toBeVisible();
@@ -921,6 +937,50 @@ test.describe('Web search', () => {
         ),
       )
       .toEqual([true]);
+  });
+
+  test('should show each web access between the text before and after it', async ({
+    page,
+  }) => {
+    const chat = web.createTestChat({
+      messages: [
+        {
+          id: crypto.randomUUID(),
+          role: 'assistant',
+          content: 'Before\n\nAfter',
+          timestamp: Date.now(),
+          toolSteps: [
+            {
+              id: crypto.randomUUID(),
+              request: { tool: 'searxng_web_search', query: 'between' },
+              status: 'done',
+              at: { content: 6, reasoning: 0 },
+            },
+          ],
+        },
+      ],
+    });
+    await web.injectTestChat(page, chat);
+    await page.reload();
+    await web.waitForAppReady(page);
+    await page
+      .locator('.chat-item-wrapper')
+      .filter({ hasText: 'Test Chat' })
+      .click();
+
+    await expect(page.getByText('between', { exact: true })).toBeVisible();
+    expect(
+      await page
+        .locator('.message.assistant')
+        .evaluate((message) =>
+          [...message.querySelectorAll('.message-content, .tool-steps')].map(
+            (element) =>
+              element.classList.contains('tool-steps')
+                ? 'steps'
+                : element.textContent?.trim(),
+          ),
+        ),
+    ).toEqual(['Before', 'steps', 'After']);
   });
 
   test('should show the full query and address of each web access before the answer', async ({
