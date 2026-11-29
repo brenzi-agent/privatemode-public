@@ -46,7 +46,7 @@ jobs:
             {
               printf "# Licenses of privatemode.wasm\n\nThe module bundles the Go runtime and these Go modules.\n"
               printf "\n## Go %s\n\n" "$(go env GOVERSION)"
-              cat "$(go env GOROOT)/LICENSE"
+              curl -fsSL "https://raw.githubusercontent.com/golang/go/$(go env GOVERSION)/LICENSE"
               while read -r dir name; do
                 printf "\n## %s\n" "$name"
                 found=""
