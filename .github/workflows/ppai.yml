@@ -36,6 +36,7 @@ jobs:
         run: |
           nix build .#sdk.js -o sdk-js -L
           ln -s "$PWD/sdk-js/share/dist" sdk/js/dist
+          ln -s "$PWD/site/privatemode.wasm" sdk/wasm/privatemode.wasm
           python3 -I - site > serve.log 2>&1 <<'EOF' &
           import functools, http.server, mimetypes, os, sys
           mimetypes.add_type('application/wasm', '.wasm')
