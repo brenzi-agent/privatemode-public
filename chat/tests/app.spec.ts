@@ -823,7 +823,7 @@ test.describe('Web search', () => {
     await page.locator('.back-btn').click();
     await web.waitForAppReady(page);
     await expect(
-      page.getByRole('button', { name: 'Turn on web search for this chat' }),
+      page.getByRole('button', { name: /Always allow them$/ }),
     ).toHaveCount(0);
 
     await page.locator('a[href="/settings"]').click();
@@ -883,6 +883,17 @@ test.describe('Web search', () => {
     await expect(steps.getByText('Time range: week')).toBeVisible();
     await expect(steps.getByText('Done', { exact: true })).toBeVisible();
     await expect(steps.getByText('Skipped', { exact: true })).toBeVisible();
+    expect(
+      await steps
+        .locator('.tool-step-target')
+        .evaluateAll((targets) =>
+          targets.every(
+            (target) =>
+              target.scrollWidth <= target.clientWidth &&
+              target.scrollHeight <= target.clientHeight,
+          ),
+        ),
+    ).toBe(true);
   });
 
   test('should settle unanswered web accesses after a reload', async ({
@@ -930,15 +941,19 @@ test.describe('Answer markup', () => {
     await web.resetApp(page);
   });
 
-  test('should keep answers from styling the page', async ({ page }) => {
+  test('should keep answers to text, links and code', async ({ page }) => {
     const chat = web.createTestChat({
       messages: [
         {
           id: crypto.randomUUID(),
           role: 'assistant',
           content:
-            '<p>Text</p><style>body{display:none}</style>' +
-            '<a href="https://example.org/" style="position:fixed;inset:0" popover>Source</a>',
+            '<p class="tool-step">Text</p><style>p{color:red}</style>' +
+            '<a href="//example.org/" style="color:red" popover>Source</a>' +
+            '<dialog id="extra">Extra</dialog>' +
+            '<button commandfor="extra" command="show-modal">Open</button>' +
+            '<button class="copy-button">Forged</button>\n\n' +
+            '```js\nconst answer = 42;\n```',
           timestamp: Date.now(),
         },
       ],
@@ -953,12 +968,20 @@ test.describe('Answer markup', () => {
 
     const content = page.locator('.message.assistant .message-content');
     await expect(content.getByText('Text')).toBeVisible();
-    await expect(content.locator('style')).toHaveCount(0);
+    await expect(content.locator('.tool-step')).toHaveCount(0);
+    await expect(content.locator('style, dialog')).toHaveCount(0);
+    await expect(content.getByRole('button', { name: 'Open' })).toHaveCount(0);
+    await expect(
+      content.getByRole('button', { name: 'Forged' }),
+    ).toHaveCount(0);
     const link = content.getByRole('link', { name: 'Source' });
     await expect(link).not.toHaveAttribute('style');
     await expect(link).not.toHaveAttribute('popover');
     await expect(link).toHaveAttribute('target', '_blank');
     await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    const codeBlock = content.locator('.code-block-wrapper');
+    await expect(codeBlock.locator('.copy-button')).toHaveCount(1);
+    await expect(codeBlock.locator('code')).toHaveText('const answer = 42;');
   });
 });
 

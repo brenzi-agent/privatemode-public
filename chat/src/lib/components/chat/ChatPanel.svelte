@@ -97,7 +97,9 @@
         navigator.clipboard.writeText(message.content).catch(() => {});
       }
     } else {
-      const code = decodeURIComponent(button.dataset.code || '');
+      const code =
+        button.closest('.code-block-wrapper')?.querySelector('code')
+          ?.textContent ?? '';
       navigator.clipboard.writeText(code).catch(() => {});
     }
 
