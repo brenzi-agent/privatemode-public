@@ -7,7 +7,7 @@
     MoreHorizontal,
   } from 'lucide-svelte';
   import Tooltip from '../common/Tooltip.svelte';
-  import { apiKey, isSignedIn, signIn, removeApiKey } from '#lib/authStore.js';
+  import { apiKey, signIn, removeApiKey } from '#lib/authStore.js';
   import { t } from '#lib/i18n.js';
 
   export let collapsed: boolean;
@@ -56,7 +56,7 @@
 
 <div class="auth-section">
   <div class="auth-section-content">
-    {#if $isSignedIn}
+    {#if $apiKey !== null}
       <div
         class="auth-user"
         class:collapsed-auth={collapsed}
@@ -72,7 +72,7 @@
           class:hidden={collapsed}
         >
           <span class="auth-user-name">{$t('sidebar.apiKey')}</span>
-          <span class="org-subtitle-static">…{$apiKey?.slice(-4)}</span>
+          <span class="org-subtitle-static">…{$apiKey.slice(-4)}</span>
         </div>
         <div
           class="auth-menu collapsible-text"

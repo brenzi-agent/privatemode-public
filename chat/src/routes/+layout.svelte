@@ -15,7 +15,6 @@
 
   onMount(() => {
     let disposed = false;
-    let unsubscribeAuth: (() => void) | undefined;
     const themeCleanup = initTheme();
     const localeCleanup = initLocale();
 
@@ -45,14 +44,14 @@
     };
 
     runInit();
-    unsubscribeAuth = authIdentity.subscribe((identity) => {
+    const unsubscribeAuth = authIdentity.subscribe((identity) => {
       if (disposed || identity === initializedIdentity) return;
       runInit();
     });
 
     return () => {
       disposed = true;
-      unsubscribeAuth?.();
+      unsubscribeAuth();
       if (typeof themeCleanup === 'function') themeCleanup();
       localeCleanup();
     };

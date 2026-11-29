@@ -43,12 +43,10 @@ export const de: Record<TranslationKey, string> = {
   'sidebar.settings': 'Einstellungen',
   'sidebar.howItWorks': 'Wie funktioniert es?',
   'sidebar.support': 'Support erhalten',
-  'sidebar.profile': 'Profil',
   'sidebar.accountMenu': 'Kontomenü',
   'sidebar.usage': 'Nutzung',
   'sidebar.billing': 'Abrechnung',
   'sidebar.signOut': 'API-Schlüssel entfernen',
-  'sidebar.personal': 'Persönlich',
   'sidebar.apiKey': 'API-Schlüssel',
   'settings.title': 'Einstellungen',
   'settings.appearance': 'Darstellung',
@@ -72,10 +70,12 @@ export const de: Record<TranslationKey, string> = {
   'settings.apiKey': 'API-Schlüssel',
   'settings.apiKeyDescription':
     'Dein Privatemode-API-Schlüssel wird nur in diesem Browser gespeichert und mit jeder Anfrage an Privatemode gesendet.',
-  'settings.apiKeyCreate': 'Erstelle einen API-Schlüssel im Privatemode-Portal',
+  'settings.apiKeyCreate':
+    'Erstelle einen API-Schlüssel im Privatemode-Portal',
   'settings.apiKeyPlaceholder': 'API-Schlüssel einfügen',
   'settings.apiKeySave': 'Speichern',
-  'settings.apiKeyActive': 'Der API-Schlüssel mit der Endung {suffix} ist aktiv.',
+  'settings.apiKeyActive':
+    'Der API-Schlüssel mit der Endung {suffix} ist aktiv.',
   'settings.apiKeyRemove': 'API-Schlüssel entfernen',
   'settings.dangerZone': 'Gefahrenzone',
   'settings.dangerDescription': 'Alle Unterhaltungen dauerhaft löschen',
@@ -131,8 +131,10 @@ export const de: Record<TranslationKey, string> = {
   'chat.typeMessage': 'Nachricht eingeben ...',
   'chat.typeMessageLabel': 'Nachricht eingeben',
   'chat.anonymousCharacters': '{count}/{max} Zeichen im Gespräch',
-  'chat.signInMore': 'Für längere Chats und Uploads einen API-Schlüssel hinzufügen',
-  'chat.signInContinue': 'Einen API-Schlüssel hinzufügen, um diesen Chat fortzusetzen',
+  'chat.signInMore':
+    'Für längere Chats und Uploads einen API-Schlüssel hinzufügen',
+  'chat.signInContinue':
+    'Einen API-Schlüssel hinzufügen, um diesen Chat fortzusetzen',
   'chat.signInUploads':
     'Einen API-Schlüssel hinzufügen, um Dokumente, Bilder oder Audio hochzuladen',
   'chat.attachFiles': 'Dateien anhängen',

@@ -1,7 +1,7 @@
 import type { ExportedSecret, PrivatemodeAIOptions } from 'privatemode-ai';
 import { PrivatemodeAI } from 'privatemode-ai';
 import { get, writable } from 'svelte/store';
-import { authIdentity, getAuthCredential } from './authStore';
+import { authIdentity, currentAuthSession } from './authStore';
 import { translate } from './i18n';
 
 export interface Model {
@@ -90,6 +90,7 @@ async function performSecretRefresh(): Promise<void> {
     return;
   }
   refreshInProgress = true;
+  const identity = currentIdentity;
   try {
     console.log('Refreshing Privatemode secret...');
     // If the client was initialized offline (from cache), a plain
@@ -103,21 +104,23 @@ async function performSecretRefresh(): Promise<void> {
       const fresh = new PrivatemodeAI(currentClientOpts);
       await fresh.verify();
       await fresh.refreshSecret();
+      if (identity !== get(authIdentity)) return;
       currentClient = fresh;
       setClient(fresh);
     }
+    if (identity !== get(authIdentity)) return;
     const exported = currentClient.exportSecret();
     const manifestBytes = currentClient.manifestBytes!;
     saveCachedSession(
       exported,
       btoa(String.fromCharCode(...manifestBytes)),
-      currentIdentity,
+      identity,
     );
     scheduleSecretRefresh(
       currentClient,
       exported.expiresAtUnix,
       currentClientOpts,
-      currentIdentity,
+      identity,
     );
   } catch (e) {
     console.error('Background secret refresh failed:', e);
@@ -202,7 +205,7 @@ export async function initializeClient(): Promise<void> {
   modelsLoaded.set(false);
   modelsError.set(null);
   try {
-    const identity = get(authIdentity);
+    const { identity, credential } = currentAuthSession();
     const configuredManifestBytes = import.meta.env
       .VITE_PRIVATEMODE_MANIFEST_BASE64
       ? Uint8Array.from(
@@ -211,7 +214,7 @@ export async function initializeClient(): Promise<void> {
         )
       : undefined;
     const opts = {
-      auth: getAuthCredential,
+      auth: () => credential,
       openAIOptions: {
         defaultHeaders: { 'Privatemode-Client': 'WebApp' },
       },
@@ -227,6 +230,7 @@ export async function initializeClient(): Promise<void> {
       },
       onSecretUpdate: (secret: ExportedSecret) => {
         // Update cached secret and reschedule refresh when it changes
+        if (identity !== get(authIdentity)) return;
         const client = get(privatemodeClient);
         if (!client) return;
         const manifestBytes = client.manifestBytes;

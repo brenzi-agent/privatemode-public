@@ -568,7 +568,9 @@ test.describe('Anonymous limits', () => {
       page.getByLabel('1001/1000 conversation characters', { exact: true }),
     ).toBeVisible();
     await expect(
-      page.getByRole('button', { name: 'Add an API key to continue this chat' }),
+      page.getByRole('button', {
+        name: 'Add an API key to continue this chat',
+      }),
     ).toBeVisible();
     await expect(page.locator('.send-button')).toBeDisabled();
     await textarea.press('Enter');
@@ -677,5 +679,44 @@ test.describe('Anonymous limits', () => {
         exact: true,
       }),
     ).toBeVisible();
+  });
+});
+
+test.describe('API key', () => {
+  test.beforeEach(async ({ page }) => {
+    await web.resetApp(page);
+    await page.locator('a[href="/settings"]').click();
+  });
+
+  test('should save an API key and remove it in every tab', async ({
+    page,
+  }) => {
+    await page.getByLabel('API key', { exact: true }).fill('  pm-test-1234 ');
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    const updateLink = page.getByRole('link', { name: 'Update your API key' });
+    await expect(updateLink).toBeVisible({ timeout: 60000 });
+    await expect(page.getByText('…1234', { exact: true })).toBeVisible();
+    expect(
+      await page.evaluate(() => localStorage.getItem('privatemode_api_key')),
+    ).toBe('pm-test-1234');
+
+    const otherTab = await page.context().newPage();
+    await otherTab.goto('/');
+    await expect(otherTab.getByText('…1234', { exact: true })).toBeVisible();
+
+    await updateLink.click();
+    await expect(
+      page.getByText('The API key ending in 1234 is in use.'),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Remove API key' }).click();
+    expect(
+      await page.evaluate(() => localStorage.getItem('privatemode_api_key')),
+    ).toBeNull();
+    await expect(
+      otherTab.getByRole('button', { name: 'Add API key', exact: true }),
+    ).toBeVisible();
+    await expect(otherTab.getByText('Guest chat', { exact: true })).toBeVisible(
+      { timeout: 60000 },
+    );
   });
 });

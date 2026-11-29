@@ -8,10 +8,11 @@
     clientVerifying,
     clientError,
   } from '#lib/clientStore.js';
+  import { resolve } from '$app/paths';
   import { locale, t } from '#lib/i18n.js';
-  import { isLimitedMode, signIn } from '#lib/authStore.js';
+  import { apiKey, isLimitedMode, signIn } from '#lib/authStore.js';
   import { ANONYMOUS_MAX_CHARACTERS } from '#lib/models.js';
-  import { ArrowUpRight } from 'lucide-svelte';
+  import { KeyRound } from 'lucide-svelte';
 
   let currentChatId: string | null = $state(null);
   let slowConnection = $state(false);
@@ -84,6 +85,9 @@
   {:else if $clientError}
     <div class="status-message error">
       <p>{$t('connection.failed', { error: $clientError })}</p>
+      {#if $apiKey !== null}
+        <a href={resolve('/settings')}>{$t('error.updateApiKey')}</a>
+      {/if}
     </div>
   {:else}
     {#if $isLimitedMode}
@@ -114,7 +118,7 @@
           onclick={signIn}
           aria-label={$t('chat.signInMore')}
         >
-          {$t('layout.signIn')}<ArrowUpRight size={14} />
+          <KeyRound size={14} />{$t('layout.signIn')}
         </button>
         <div
           class="guest-notice"
@@ -163,6 +167,11 @@
 
   .status-message.error {
     color: var(--color-error);
+  }
+
+  .status-message a {
+    margin-top: 0.5rem;
+    color: var(--color-accent);
   }
 
   .slow-hint {
