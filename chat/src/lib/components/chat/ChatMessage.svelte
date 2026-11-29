@@ -85,7 +85,8 @@
       {#if message.role === 'assistant' && segment.renderedReasoning}
         <ThoughtBlock
           renderedReasoning={segment.renderedReasoning}
-          isStreaming={isLastStreaming && index === lastThought}
+          isStreaming={isLastStreaming &&
+            index === message.segments.length - 1}
           thoughtDurationMs={index === lastThought
             ? message.thoughtDurationMs
             : undefined}

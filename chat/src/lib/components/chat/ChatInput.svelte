@@ -719,6 +719,7 @@
               type="button"
               disabled={answerRunning ||
                 isUploading ||
+                isRecording ||
                 !(supportsFileUploads || supportsVision)}
               onclick={() => fileInput?.click()}
             >
@@ -747,7 +748,7 @@
               <button
                 class="attach-button"
                 type="button"
-                disabled={answerRunning || isUploading}
+                disabled={answerRunning || isUploading || isRecording}
                 onclick={takePhoto}
               >
                 <Camera size={18} />
