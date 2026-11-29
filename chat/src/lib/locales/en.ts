@@ -80,8 +80,10 @@ export const en = {
   'settings.webSearchTokenRemove': 'Remove access token',
   'settings.invite': 'Invite link',
   'settings.inviteDescription':
-    'Create a link that saves an API key and the search access token in the browser that opens it. The keys follow the # of the link, which browsers do not send to this server. Anyone who has the link can use them, so send it over a private channel.',
+    'Create a link that saves an API key and the search access token in the browser that opens it. The keys follow the # of the link, which browsers do not send to this server. Anyone who has the link can use them, so send it over a private channel. Create a separate API key for each person: requests with one key use one prompt cache.',
   'settings.inviteApiKey': 'API key for the invite link',
+  'settings.inviteApiKeyPlaceholder':
+    'Paste the API key you created for this person',
   'settings.inviteSearchToken': 'Search access token for the invite link',
   'settings.inviteCopy': 'Copy invite link',
   'settings.inviteCopied': 'Invite link copied.',

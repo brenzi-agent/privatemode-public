@@ -250,7 +250,7 @@
           autocomplete="off"
           spellcheck="false"
           aria-label={$t('settings.inviteApiKey')}
-          placeholder={$t('settings.apiKeyPlaceholder')}
+          placeholder={$t('settings.inviteApiKeyPlaceholder')}
           bind:value={invite.apiKey}
         />
         {#if searchHost !== ''}

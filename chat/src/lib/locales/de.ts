@@ -87,8 +87,10 @@ export const de: Record<TranslationKey, string> = {
   'settings.webSearchTokenRemove': 'Zugriffstoken entfernen',
   'settings.invite': 'Einladungslink',
   'settings.inviteDescription':
-    'Erstelle einen Link, der einen API-Schlüssel und das Zugriffstoken der Suche im Browser speichert, der ihn öffnet. Die Schlüssel stehen nach dem # des Links, den Browser nicht an diesen Server senden. Wer den Link hat, kann sie nutzen; sende ihn deshalb über einen privaten Kanal.',
+    'Erstelle einen Link, der einen API-Schlüssel und das Zugriffstoken der Suche im Browser speichert, der ihn öffnet. Die Schlüssel stehen nach dem # des Links, den Browser nicht an diesen Server senden. Wer den Link hat, kann sie nutzen; sende ihn deshalb über einen privaten Kanal. Erstelle für jede Person einen eigenen API-Schlüssel: Anfragen mit demselben Schlüssel nutzen denselben Prompt-Cache.',
   'settings.inviteApiKey': 'API-Schlüssel für den Einladungslink',
+  'settings.inviteApiKeyPlaceholder':
+    'API-Schlüssel einfügen, den du für diese Person erstellt hast',
   'settings.inviteSearchToken': 'Zugriffstoken der Suche für den Einladungslink',
   'settings.inviteCopy': 'Einladungslink kopieren',
   'settings.inviteCopied': 'Einladungslink kopiert.',
