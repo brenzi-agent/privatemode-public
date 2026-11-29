@@ -3,8 +3,6 @@ import hljs from 'highlight.js';
 import type { Tokens } from 'marked';
 import { marked } from 'marked';
 
-const CODE_BLOCK_START = '<div class="code-block-wrapper">';
-const CODE_BLOCK_END = '</div>';
 const COPY_BUTTON =
   '<button class="copy-button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg><span class="copy-text">Copy</span><span class="copied-text">Copied!</span></button>';
 
@@ -87,10 +85,28 @@ if (DOMPurify.isSupported) {
     if (node.tagName !== 'A') return;
     const href = node.getAttribute('href');
     if (href === null || !URL.canParse(href, location.href)) return;
-    if (new URL(href, location.href).origin === location.origin) return;
+    const url = new URL(href, location.href);
+    if (url.origin === location.origin) {
+      node.setAttribute('href', `${url.pathname}${url.search}`);
+      return;
+    }
     node.setAttribute('target', '_blank');
     node.setAttribute('rel', 'noopener noreferrer');
   });
+}
+
+function withCopyButtons(fragment: DocumentFragment): string {
+  const { ownerDocument } = fragment;
+  for (const pre of fragment.querySelectorAll('pre')) {
+    const wrapper = ownerDocument.createElement('div');
+    wrapper.className = 'code-block-wrapper';
+    wrapper.innerHTML = COPY_BUTTON;
+    pre.replaceWith(wrapper);
+    wrapper.append(pre);
+  }
+  const container = ownerDocument.createElement('div');
+  container.append(fragment);
+  return container.innerHTML;
 }
 
 export function renderMarkdown(content: string): string {
@@ -101,12 +117,13 @@ export function renderMarkdown(content: string): string {
   }
 
   const rawHtml = marked.parse(content, { async: false }) as string;
-  const cleanHtml = DOMPurify.sanitize(rawHtml, {
-    ALLOWED_TAGS,
-    ALLOWED_ATTR: ALLOWED_ATTRIBUTES,
-  })
-    .replaceAll('<pre>', `${CODE_BLOCK_START}${COPY_BUTTON}<pre>`)
-    .replaceAll('</pre>', `</pre>${CODE_BLOCK_END}`);
+  const cleanHtml = withCopyButtons(
+    DOMPurify.sanitize(rawHtml, {
+      ALLOWED_TAGS,
+      ALLOWED_ATTR: ALLOWED_ATTRIBUTES,
+      RETURN_DOM_FRAGMENT: true,
+    }),
+  );
 
   if (DOMPurify.removed.length > 0) {
     console.warn(

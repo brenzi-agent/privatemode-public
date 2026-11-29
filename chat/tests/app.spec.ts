@@ -1074,6 +1074,42 @@ test.describe('Invite link', () => {
     expect(dialogs).toHaveLength(2);
   });
 
+  test('should keep links in answers from saving keys', async ({ page }) => {
+    const chat = web.createTestChat({
+      messages: [
+        {
+          id: crypto.randomUUID(),
+          role: 'assistant',
+          content:
+            '[Settings](/settings#api-key=pm-link) ' +
+            '[Here](#search-token=link-token) ' +
+            '[Elsewhere](https://example.org/#api-key=pm-link)',
+          timestamp: Date.now(),
+        },
+      ],
+    });
+    await web.injectTestChat(page, chat);
+    await page.reload();
+    await web.waitForAppReady(page);
+    await page
+      .locator('.chat-item-wrapper')
+      .filter({ hasText: 'Test Chat' })
+      .click();
+
+    const content = page.locator('.message.assistant .message-content');
+    await expect(content.getByRole('link', { name: 'Settings' })).toHaveAttribute(
+      'href',
+      '/settings',
+    );
+    await expect(content.getByRole('link', { name: 'Elsewhere' })).toHaveAttribute(
+      'href',
+      'https://example.org/#api-key=pm-link',
+    );
+    await content.getByRole('link', { name: 'Here' }).click();
+    expect(new URL(page.url()).hash).toBe('');
+    expect(await stored(page)).toEqual({ apiKey: null, searchToken: null });
+  });
+
   test('should copy an invite link with the entered keys', async ({ page }) => {
     await page
       .context()
