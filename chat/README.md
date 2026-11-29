@@ -96,4 +96,4 @@ The artifacts will then be in `result/share`.
 `.github/workflows/ppai.yml` builds the app and its WebAssembly module
 from source with `scripts/build-web-app.sh --local`, checks, lints and
 tests it, and publishes it with its licenses as the release
-`ppai-<commit>`.
+`ppai-<first 12 characters of the commit>`.
