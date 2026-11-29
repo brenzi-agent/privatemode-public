@@ -4,6 +4,7 @@ import type { Tokens } from 'marked';
 import { marked } from 'marked';
 
 const CODE_BLOCK_START = '<div class="code-block-wrapper">';
+const CODE_BLOCK_END = '</div>';
 const COPY_BUTTON =
   '<button class="copy-button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg><span class="copy-text">Copy</span><span class="copied-text">Copied!</span></button>';
 
@@ -24,7 +25,7 @@ renderer.code = function (token: Tokens.Code) {
     highlightedCode = token.text;
   }
 
-  return `${CODE_BLOCK_START}<pre><code class="hljs${lang ? ` language-${lang}` : ''}">${highlightedCode}</code></pre></div>`;
+  return `<pre><code class="hljs${lang ? ` language-${lang}` : ''}">${highlightedCode}</code></pre>`;
 };
 
 marked.setOptions({
@@ -43,7 +44,6 @@ const ALLOWED_TAGS = [
   'br',
   'code',
   'del',
-  'div',
   'em',
   'h1',
   'h2',
@@ -53,7 +53,6 @@ const ALLOWED_TAGS = [
   'h6',
   'hr',
   'i',
-  'img',
   'kbd',
   'li',
   'ol',
@@ -72,17 +71,8 @@ const ALLOWED_TAGS = [
   'tr',
   'ul',
 ];
-const ALLOWED_ATTRIBUTES = [
-  'align',
-  'alt',
-  'class',
-  'href',
-  'src',
-  'start',
-  'title',
-];
-const ALLOWED_CLASS =
-  /^(hljs(-[\w-]+)?|language-[\w+#.-]+|code-block-wrapper)$/;
+const ALLOWED_ATTRIBUTES = ['align', 'class', 'href', 'start', 'title'];
+const ALLOWED_CLASS = /^(hljs(-[\w-]+)?|language-[\w+#.-]+)$/;
 
 if (DOMPurify.isSupported) {
   DOMPurify.addHook('uponSanitizeAttribute', (_node, data) => {
@@ -114,7 +104,9 @@ export function renderMarkdown(content: string): string {
   const cleanHtml = DOMPurify.sanitize(rawHtml, {
     ALLOWED_TAGS,
     ALLOWED_ATTR: ALLOWED_ATTRIBUTES,
-  }).replaceAll(CODE_BLOCK_START, CODE_BLOCK_START + COPY_BUTTON);
+  })
+    .replaceAll('<pre>', `${CODE_BLOCK_START}${COPY_BUTTON}<pre>`)
+    .replaceAll('</pre>', `</pre>${CODE_BLOCK_END}`);
 
   if (DOMPurify.removed.length > 0) {
     console.warn(

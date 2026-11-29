@@ -7,7 +7,7 @@
     MoreHorizontal,
   } from 'lucide-svelte';
   import Tooltip from '../common/Tooltip.svelte';
-  import { apiKey, signIn, removeApiKey } from '#lib/authStore.js';
+  import { apiKey, openKeySettings, removeApiKey } from '#lib/authStore.js';
   import { t } from '#lib/i18n.js';
 
   export let collapsed: boolean;
@@ -137,7 +137,7 @@
       <button
         class="info-item auth-btn sign-in"
         type="button"
-        on:click={signIn}
+        on:click={openKeySettings}
         title={collapsed ? $t('layout.signIn') : ''}
       >
         <KeyRound size={18} />

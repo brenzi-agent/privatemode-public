@@ -25,7 +25,7 @@
   import type { AttachedFile, AttachedImage, Message } from '#lib/chatStore.js';
   import { countWords } from '#lib/chatStore.js';
   import { ANONYMOUS_MAX_CHARACTERS, modelConfig } from '#lib/models.js';
-  import { isLimitedMode, signIn } from '#lib/authStore.js';
+  import { isLimitedMode, openKeySettings } from '#lib/authStore.js';
   import {
     models as modelsStore,
     modelsLoaded,
@@ -156,10 +156,11 @@
       anonymousConversationExhausted ||
       hasAttachments ||
       anonymousHistoryBlocked);
+  $: answerRunning = isGenerating || currentChat?.isStreaming === true;
   $: canSend =
     (hasMessageText || hasAttachments) &&
     !!activeModel &&
-    !isGenerating &&
+    !answerRunning &&
     !wouldExceedLimit &&
     !anonymousBlocked &&
     !chatDisabled &&
@@ -331,6 +332,7 @@
     if (abortController) {
       abortController.abort();
     }
+    if (currentChatId) chatStore.stop(currentChatId);
   }
 
   function handleKeyDown(event: KeyboardEvent) {
@@ -616,7 +618,7 @@
       aria-label={$t('chat.typeMessageLabel')}
       class="chat-input"
       rows="1"
-      disabled={isGenerating}
+      disabled={answerRunning}
       aria-describedby={anonymousBlocked ? 'anonymous-limits' : undefined}
     ></textarea>
     <div class="button-row">
@@ -655,7 +657,7 @@
             <button
               class="attach-button guest-attach"
               type="button"
-              onclick={signIn}
+              onclick={openKeySettings}
               disabled={isGenerating}
               aria-label={$t('chat.signInUploads')}
             >
@@ -741,7 +743,7 @@
             lockedModel={currentChat?.modelId}
           />
         </div>
-        {#if isGenerating}
+        {#if answerRunning}
           <Tooltip text={$t('chat.stopGenerating')}>
             <button
               class="send-button stop"
@@ -787,7 +789,7 @@
       >
       <button
         type="button"
-        onclick={signIn}>{$t('chat.signInContinue')}</button
+        onclick={openKeySettings}>{$t('chat.signInContinue')}</button
       >
     </div>
   {/if}

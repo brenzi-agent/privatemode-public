@@ -1,7 +1,7 @@
 import type OpenAI from 'openai';
 
 const TIME_RANGES = ['day', 'week', 'month', 'year'] as const;
-type TimeRange = (typeof TIME_RANGES)[number];
+export type TimeRange = (typeof TIME_RANGES)[number];
 
 export const TOOL_CALLING_TASK = 'tool_calling';
 
@@ -56,15 +56,26 @@ export const WEB_SEARCH_TOOLS: OpenAI.ChatCompletionTool[] = [
   },
 ];
 
-const HIDDEN_CHARACTERS =
-  /[\p{C}\p{Default_Ignorable_Code_Point}\p{Zl}\p{Zp}]|\p{M}{4,}/u;
+export type ParsedWebToolCall =
+  | { request: WebToolRequest }
+  | { invalid: string };
 
-function visibleText(value: unknown): string | undefined {
-  if (typeof value !== 'string') return undefined;
+const HIDDEN_CHARACTERS =
+  /[\p{C}\p{Default_Ignorable_Code_Point}\p{Zl}\p{Zp}⠀]|\p{M}{4,}/u;
+
+function visibleText(
+  value: unknown,
+  field: string,
+): { text: string } | { invalid: string } {
+  if (typeof value !== 'string') return { invalid: `${field} must be text` };
   const text = value.normalize('NFC').replace(/\p{Zs}/gu, ' ').trim();
-  return text !== '' && !HIDDEN_CHARACTERS.test(text.normalize('NFD'))
-    ? text
-    : undefined;
+  if (text === '') return { invalid: `${field} must not be empty` };
+  if (HIDDEN_CHARACTERS.test(text.normalize('NFD'))) {
+    return {
+      invalid: `${field} contains invisible or formatting characters; use plain text`,
+    };
+  }
+  return { text };
 }
 
 function isTimeRange(value: unknown): value is TimeRange {
@@ -82,29 +93,35 @@ function webUrl(value: unknown): string | undefined {
 export function parseWebToolCall(
   name: string,
   rawArguments: string,
-): WebToolRequest | null {
+): ParsedWebToolCall {
   let args: unknown;
   try {
     args = JSON.parse(rawArguments === '' ? '{}' : rawArguments);
   } catch {
-    return null;
+    return { invalid: 'the arguments are not valid JSON' };
   }
-  if (typeof args !== 'object' || args === null) return null;
+  if (typeof args !== 'object' || args === null) {
+    return { invalid: 'the arguments must be a JSON object' };
+  }
   const fields = args as Record<string, unknown>;
   if (name === 'searxng_web_search') {
-    const query = visibleText(fields.query);
-    if (query === undefined) return null;
-    const request: WebToolRequest = { tool: name, query };
+    const query = visibleText(fields.query, 'query');
+    if ('invalid' in query) return query;
+    const request: WebToolRequest = { tool: name, query: query.text };
     if (isTimeRange(fields.time_range)) request.timeRange = fields.time_range;
-    const language = visibleText(fields.language);
-    if (language !== undefined) request.language = language;
-    return request;
+    if (fields.language !== undefined) {
+      const language = visibleText(fields.language, 'language');
+      if ('invalid' in language) return language;
+      request.language = language.text;
+    }
+    return { request };
   }
   if (name === 'web_url_read') {
     const url = webUrl(fields.url);
-    return url === undefined ? null : { tool: name, url };
+    if (url === undefined) return { invalid: 'url must be an http or https URL' };
+    return { request: { tool: name, url } };
   }
-  return null;
+  return { invalid: 'this tool does not exist' };
 }
 
 export function mcpArguments(request: WebToolRequest): Record<string, unknown> {

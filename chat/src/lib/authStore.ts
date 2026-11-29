@@ -2,7 +2,7 @@ import { goto } from '$app/navigation';
 import { resolve } from '$app/paths';
 import type { AuthCredential } from 'privatemode-ai';
 import { derived, get } from 'svelte/store';
-import { storedSecret } from './secretStore';
+import { storedCredential } from './storedCredential';
 
 export interface Authentication {
   identity: string;
@@ -37,7 +37,7 @@ function authenticationFor(key: string | null): Authentication {
   };
 }
 
-const storedApiKey = storedSecret('privatemode_api_key');
+const storedApiKey = storedCredential('privatemode_api_key');
 
 export const apiKey = storedApiKey.value;
 
@@ -56,6 +56,6 @@ export const saveApiKey = storedApiKey.save;
 
 export const removeApiKey = storedApiKey.remove;
 
-export function signIn(): Promise<void> {
+export function openKeySettings(): Promise<void> {
   return goto(resolve('/settings'));
 }

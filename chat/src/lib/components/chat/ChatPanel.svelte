@@ -98,7 +98,7 @@
       }
     } else {
       const code =
-        button.closest('.code-block-wrapper')?.querySelector('code')
+        button.closest('.code-block-wrapper')?.querySelector(':scope > pre')
           ?.textContent ?? '';
       navigator.clipboard.writeText(code).catch(() => {});
     }

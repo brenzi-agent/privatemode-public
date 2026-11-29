@@ -17,7 +17,7 @@ export interface McpToolOutput {
   isError: boolean;
 }
 
-export class McpError extends Error {
+class McpError extends Error {
   constructor(
     message: string,
     readonly status?: number,

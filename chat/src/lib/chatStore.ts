@@ -4,7 +4,6 @@ import {
   runChatRounds,
   settleToolSteps,
   type ChatRoundsOptions,
-  type ToolDecision,
   type ToolStep,
   type WebTools,
 } from './chatRounds';
@@ -14,14 +13,13 @@ import { deleteImages, loadImage, saveImage } from './imageStore';
 import type { ReasoningEffort } from './models';
 import { modelConfig } from './models';
 import { showToast } from './toastStore';
+import { createToolApprovals } from './toolApprovals';
 import { runWebTool, webSearchAvailable } from './webSearch';
 import {
   TOOL_CALLING_TASK,
   WEB_SEARCH_TOOLS,
   parseWebToolCall,
 } from './webTools';
-
-export type ToolChoice = ToolDecision | 'approveAll';
 
 export interface AttachedFile {
   name: string;
@@ -255,63 +253,26 @@ function createChatStore() {
     }
   };
 
-  const pendingDecisions = new Map<
-    string,
-    { chatId: string; resolve: (decision: ToolDecision) => void }
-  >();
+  const runningAnswers = new Map<string, AbortController>();
 
-  const awaitDecision = (
-    chatId: string,
-    stepId: string,
-    signal: AbortSignal,
-  ): Promise<ToolDecision> =>
-    new Promise((resolve, reject) => {
-      const abort = () => {
-        pendingDecisions.delete(stepId);
-        reject(new DOMException('Aborted', 'AbortError'));
-      };
-      if (signal.aborted) {
-        abort();
-        return;
-      }
-      signal.addEventListener('abort', abort, { once: true });
-      pendingDecisions.set(stepId, {
-        chatId,
-        resolve: (decision) => {
-          signal.removeEventListener('abort', abort);
-          pendingDecisions.delete(stepId);
-          resolve(decision);
-        },
+  const approvals = createToolApprovals({
+    isAlwaysAllowed: (chatId) =>
+      get({ subscribe }).find((chat) => chat.id === chatId)
+        ?.alwaysAllowWebAccess === true,
+    saveAlwaysAllowed: (chatId, allowed) => {
+      update((chats) => {
+        const updated = chats.map((chat) => {
+          if (chat.id !== chatId) return chat;
+          const next: Chat = { ...chat };
+          if (allowed) next.alwaysAllowWebAccess = true;
+          else delete next.alwaysAllowWebAccess;
+          return next;
+        });
+        saveToStorage(updated);
+        return updated;
       });
-    });
-
-  const setAlwaysAllowWebAccess = (chatId: string, allowed: boolean) => {
-    update((chats) => {
-      const updated = chats.map((chat) => {
-        if (chat.id !== chatId) return chat;
-        const next: Chat = { ...chat };
-        if (allowed) next.alwaysAllowWebAccess = true;
-        else delete next.alwaysAllowWebAccess;
-        return next;
-      });
-      saveToStorage(updated);
-      return updated;
-    });
-    if (!allowed) return;
-    for (const pending of [...pendingDecisions.values()]) {
-      if (pending.chatId === chatId) pending.resolve('approve');
-    }
-  };
-
-  const decideToolStep = (stepId: string, choice: ToolChoice) => {
-    const pending = pendingDecisions.get(stepId);
-    if (!pending) return;
-    if (choice === 'approveAll') {
-      setAlwaysAllowWebAccess(pending.chatId, true);
-    } else {
-      pending.resolve(choice);
-    }
-  };
+    },
+  });
 
   const saveCurrentChatId = (chatId: string | null) => {
     if (typeof window !== 'undefined') {
@@ -507,9 +468,13 @@ function createChatStore() {
       });
     },
 
-    setAlwaysAllowWebAccess,
+    setAlwaysAllowWebAccess: approvals.setAlwaysAllowed,
 
-    decideToolStep,
+    decideToolStep: approvals.choose,
+
+    stop: (chatId: string) => {
+      runningAnswers.get(chatId)?.abort();
+    },
 
     setChatError: (chatId: string, hasError: boolean) => {
       update((chats) => {
@@ -655,8 +620,13 @@ function createChatStore() {
         reasoningEffort,
         thinkingToggle,
         promptCacheSalt,
-        signal,
       } = options;
+
+      const answer = new AbortController();
+      const stopWithCaller = () => answer.abort();
+      options.signal.addEventListener('abort', stopWithCaller, { once: true });
+      runningAnswers.set(chatId, answer);
+      const signal = answer.signal;
 
       const now = Date.now();
       const userMsg: Message = {
@@ -770,10 +740,7 @@ function createChatStore() {
                 parse: parseWebToolCall,
                 run: runWebTool,
                 decide: (step, decisionSignal) =>
-                  get({ subscribe }).find((c) => c.id === chatId)
-                    ?.alwaysAllowWebAccess
-                    ? Promise.resolve<ToolDecision>('approve')
-                    : awaitDecision(chatId, step.id, decisionSignal),
+                  approvals.decide(chatId, step, decisionSignal),
               }
             : undefined;
 
@@ -801,7 +768,7 @@ function createChatStore() {
               ? [
                   systemPrompt,
                   translate('webSearch.systemPrompt', {
-                    date: new Date().toISOString().slice(0, 10),
+                    date: new Date().toLocaleDateString('sv-SE'),
                   }),
                 ]
                   .filter(Boolean)
@@ -811,9 +778,9 @@ function createChatStore() {
           stream: (body, streamSignal) =>
             client.chat.completions.create(body, { signal: streamSignal }),
           tools: webTools,
-          onText: (content, reasoning) => {
+          onText: (content, reasoning, flush) => {
             const t = Date.now();
-            if (t - lastUpdate >= UPDATE_THROTTLE_MS) {
+            if (flush || t - lastUpdate >= UPDATE_THROTTLE_MS) {
               writeMessage(content, reasoning);
               lastUpdate = t;
             }
@@ -863,6 +830,8 @@ function createChatStore() {
         );
         throw error;
       } finally {
+        options.signal.removeEventListener('abort', stopWithCaller);
+        if (runningAnswers.get(chatId) === answer) runningAnswers.delete(chatId);
         if (stepsAdded) {
           updateAssistantMessage((m) =>
             m.role === 'user' || !m.toolSteps

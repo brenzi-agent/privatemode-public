@@ -1,12 +1,12 @@
 import { derived, get } from 'svelte/store';
 import { apiKey } from './authStore';
 import { McpSession } from './mcpClient';
-import { storedSecret } from './secretStore';
+import { storedCredential } from './storedCredential';
 import { mcpArguments, type WebToolRequest } from './webTools';
 
 export const SEARCH_MCP_URL: string = import.meta.env.VITE_SEARCH_MCP_URL ?? '';
 
-const storedSearchToken = storedSecret('privatemode_search_token');
+const storedSearchToken = storedCredential('privatemode_search_token');
 
 export const searchToken = storedSearchToken.value;
 

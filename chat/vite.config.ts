@@ -5,6 +5,7 @@ import { defineConfig } from 'vite';
 import { sriPlugin } from './scripts/sri.js';
 
 const versionName =
+  process.env.VITE_BUILD_VERSION ??
   process.env.SOURCE_DATE_EPOCH ??
   (process.env.PRIVATEMODE_WEB_BUILD_VERSION ??= Date.now().toString());
 

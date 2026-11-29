@@ -281,6 +281,10 @@ export async function initializeClient(): Promise<void> {
         configuredManifestBytes ??
         Uint8Array.from(atob(cached.manifestBase64), (c) => c.charCodeAt(0));
       await client.initializeOffline(manifestBytes);
+      if (!isCurrentIdentity(identity)) {
+        client.close();
+        return;
+      }
       client.importSecret(cached.secret);
       scheduleSecretRefresh(
         client,
@@ -291,6 +295,10 @@ export async function initializeClient(): Promise<void> {
     } else {
       await client.verify();
       await client.refreshSecret();
+      if (!isCurrentIdentity(identity)) {
+        client.close();
+        return;
+      }
       const exported = client.exportSecret();
       const manifestBytes = client.manifestBytes!;
       saveCachedSession(

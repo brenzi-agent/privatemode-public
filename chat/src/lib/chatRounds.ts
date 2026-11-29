@@ -1,10 +1,10 @@
 import type OpenAI from 'openai';
-import type { WebToolRequest } from './webTools';
+import type { ParsedWebToolCall, WebToolRequest } from './webTools';
 
-type SettledStatus = 'pending' | 'running' | 'done' | 'declined';
+type StatusWithoutError = 'pending' | 'running' | 'done' | 'declined';
 
 export type ToolStep = { id: string; request: WebToolRequest } & (
-  | { status: SettledStatus }
+  | { status: StatusWithoutError }
   | { status: 'failed'; error: string }
 );
 
@@ -21,9 +21,13 @@ type ChatDelta = OpenAI.ChatCompletionChunk.Choice.Delta & {
   reasoning?: string | null;
 };
 
+type ToolCallMessage = OpenAI.ChatCompletionAssistantMessageParam & {
+  reasoning?: string;
+};
+
 export interface WebTools {
   definitions: OpenAI.ChatCompletionTool[];
-  parse: (name: string, rawArguments: string) => WebToolRequest | null;
+  parse: (name: string, rawArguments: string) => ParsedWebToolCall;
   run: (request: WebToolRequest, signal: AbortSignal) => Promise<string>;
   decide: (step: ToolStep, signal: AbortSignal) => Promise<ToolDecision>;
 }
@@ -36,7 +40,7 @@ export interface ChatRoundsOptions {
     signal: AbortSignal,
   ) => Promise<AsyncIterable<OpenAI.ChatCompletionChunk>>;
   tools?: WebTools;
-  onText: (content: string, reasoning: string) => void;
+  onText: (content: string, reasoning: string, flush: boolean) => void;
   onSteps: (steps: ToolStep[]) => void;
   signal: AbortSignal;
 }
@@ -47,7 +51,7 @@ export interface ChatRoundsResult {
   generationMs: number;
 }
 
-export const MAX_TOOL_ROUNDS = 8;
+const MAX_TOOL_ROUNDS = 8;
 
 const TOOL_DECLINED =
   'The user declined this tool call. Answer without web access.';
@@ -93,8 +97,10 @@ export async function runChatRounds(
   ): Promise<string> => {
     if (!toolsAllowed) return TOOL_DECLINED;
     const parsed = webTools.parse(name, rawArguments);
-    if (parsed === null) return `The call of ${name} was invalid.`;
-    const step = { id: crypto.randomUUID(), request: parsed };
+    if ('invalid' in parsed) {
+      return `The call of ${name} was refused: ${parsed.invalid}.`;
+    }
+    const step = { id: crypto.randomUUID(), request: parsed.request };
     const pending: ToolStep = { ...step, status: 'pending' };
     steps = [...steps, pending];
     onSteps(steps);
@@ -105,7 +111,7 @@ export async function runChatRounds(
     }
     replaceStep({ ...step, status: 'running' });
     try {
-      const output = await webTools.run(parsed, signal);
+      const output = await webTools.run(parsed.request, signal);
       replaceStep({ ...step, status: 'done' });
       return output === '' ? 'No results.' : output;
     } catch (error) {
@@ -150,9 +156,12 @@ export async function runChatRounds(
           call.arguments += part.function.arguments;
         }
       }
-      if (delta?.content || delta?.reasoning) onText(content, reasoning);
+      if (delta?.content || delta?.reasoning) {
+        onText(content, reasoning, false);
+      }
     }
     generationMs += Date.now() - startedAt;
+    onText(content, reasoning, true);
 
     const toolCalls = calls
       .filter((call) => call !== undefined)
@@ -163,11 +172,13 @@ export async function runChatRounds(
       }));
     if (!tools || !offerTools || toolCalls.length === 0) break;
 
-    messages.push({
+    const toolCallMessage: ToolCallMessage = {
       role: 'assistant',
       content: roundContent === '' ? null : roundContent,
       tool_calls: toolCalls,
-    });
+    };
+    if (roundReasoning !== '') toolCallMessage.reasoning = roundReasoning;
+    messages.push(toolCallMessage);
     for (const call of toolCalls) {
       messages.push({
         role: 'tool',

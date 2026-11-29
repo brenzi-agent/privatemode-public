@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import type { Plugin, ResolvedConfig } from 'vite';
 import { connectOrigins, contentSecurityPolicyTag } from './csp.js';
 
-const HEAD = /(<head[^>]*>\n)/;
+const HEAD = /(<head[^>]*>\n\s*<meta charset="utf-8" \/>\n)/;
 
 async function collectFiles(dir: string): Promise<string[]> {
   const entries = await readdir(dir, { withFileTypes: true, recursive: true });
@@ -94,9 +94,8 @@ async function patchBuildFiles(
       },
     );
 
-    // Inject the import map as the first child of <head>.
     if (!HEAD.test(html)) {
-      throw new Error(`SRI: ${htmlFile} has no <head> line`);
+      throw new Error(`SRI: ${htmlFile} has no <head> with <meta charset>`);
     }
     html = html.replace(HEAD, `$1\t${importMapTag}\n`);
     const policyTag = contentSecurityPolicyTag(html, origins);

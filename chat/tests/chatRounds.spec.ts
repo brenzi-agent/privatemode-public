@@ -181,37 +181,66 @@ test('web tool calls reject hidden characters and normalize addresses', () => {
     '\\u3164',
     '\\uffa0',
     '\\u2028',
+    '\\u2800',
     '\\u0301\\u0301\\u0301\\u0301',
   ]) {
     expect(
       parseWebToolCall('searxng_web_search', `{"query":"a${hidden}b"}`),
-    ).toBeNull();
+    ).toEqual({
+      invalid:
+        'query contains invisible or formatting characters; use plain text',
+    });
   }
   expect(
     parseWebToolCall(
       'searxng_web_search',
       '{"query":"cafe\\u0301\\u00a0news\\u3000today"}',
     ),
-  ).toEqual({ tool: 'searxng_web_search', query: 'café news today' });
+  ).toEqual({
+    request: { tool: 'searxng_web_search', query: 'café news today' },
+  });
   expect(
     parseWebToolCall(
       'searxng_web_search',
       '{"query":" news ","time_range":"week","language":"de"}',
     ),
   ).toEqual({
-    tool: 'searxng_web_search',
-    query: 'news',
-    timeRange: 'week',
-    language: 'de',
+    request: {
+      tool: 'searxng_web_search',
+      query: 'news',
+      timeRange: 'week',
+      language: 'de',
+    },
   });
   expect(
     parseWebToolCall('searxng_web_search', '{"query":"x","time_range":"ever"}'),
-  ).toEqual({ tool: 'searxng_web_search', query: 'x' });
+  ).toEqual({ request: { tool: 'searxng_web_search', query: 'x' } });
   expect(
     parseWebToolCall('web_url_read', '{"url":"https://exämple.org/a b"}'),
-  ).toEqual({ tool: 'web_url_read', url: 'https://xn--exmple-cua.org/a%20b' });
+  ).toEqual({
+    request: { tool: 'web_url_read', url: 'https://xn--exmple-cua.org/a%20b' },
+  });
   expect(
     parseWebToolCall('web_url_read', '{"url":"javascript:alert(1)"}'),
-  ).toBeNull();
-  expect(parseWebToolCall('searxng_instance_info', '{}')).toBeNull();
+  ).toEqual({ invalid: 'url must be an http or https URL' });
+  expect(parseWebToolCall('searxng_instance_info', '{}')).toEqual({
+    invalid: 'this tool does not exist',
+  });
+});
+
+test('chat rounds return the reasoning of a tool round to the model', async () => {
+  const chat = harness([
+    [
+      { reasoning: 'Need current data.' } as unknown as Delta,
+      searchCall('call-1', 'q'),
+    ],
+    [{ content: 'Answer' }],
+  ]);
+
+  await chat.start(async () => 'approve');
+
+  expect(chat.bodies[1].messages.at(-2)).toMatchObject({
+    role: 'assistant',
+    reasoning: 'Need current data.',
+  });
 });

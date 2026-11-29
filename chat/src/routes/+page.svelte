@@ -10,7 +10,11 @@
   } from '#lib/clientStore.js';
   import { resolve } from '$app/paths';
   import { locale, t } from '#lib/i18n.js';
-  import { apiKey, isLimitedMode, signIn } from '#lib/authStore.js';
+  import {
+    apiKey,
+    isLimitedMode,
+    openKeySettings,
+  } from '#lib/authStore.js';
   import { ANONYMOUS_MAX_CHARACTERS } from '#lib/models.js';
   import { KeyRound } from 'lucide-svelte';
 
@@ -115,7 +119,7 @@
         </div>
         <button
           type="button"
-          onclick={signIn}
+          onclick={openKeySettings}
           aria-label={$t('chat.signInMore')}
         >
           <KeyRound size={14} />{$t('layout.signIn')}

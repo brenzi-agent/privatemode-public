@@ -4,8 +4,16 @@
   import type { ToolStep, ToolStepStatus } from '#lib/chatRounds.js';
   import { t } from '#lib/i18n.js';
   import type { TranslationKey } from '#lib/locales/en.js';
+  import type { TimeRange } from '#lib/webTools.js';
 
   let { steps }: { steps: ToolStep[] } = $props();
+
+  const TIME_RANGE_LABELS: Record<TimeRange, TranslationKey> = {
+    day: 'webSearch.day',
+    week: 'webSearch.week',
+    month: 'webSearch.month',
+    year: 'webSearch.year',
+  };
 
   const STATUS_LABELS: Record<ToolStepStatus, TranslationKey> = {
     pending: 'webSearch.pending',
@@ -24,6 +32,7 @@
     <li
       class="tool-step"
       data-status={step.status}
+      role={step.status === 'pending' ? 'status' : undefined}
     >
       {#if step.request.tool === 'searxng_web_search'}
         <div class="tool-step-header">
@@ -37,7 +46,9 @@
         <p class="tool-step-target">{step.request.query}</p>
         {#if step.request.timeRange}
           <p class="tool-step-detail">
-            {$t('webSearch.timeRange', { value: step.request.timeRange })}
+            {$t('webSearch.timeRange', {
+              value: $t(TIME_RANGE_LABELS[step.request.timeRange]),
+            })}
           </p>
         {/if}
         {#if step.request.language}
@@ -89,7 +100,7 @@
 <style>
   .tool-steps {
     list-style: none;
-    margin: 0 0 0.75rem 0;
+    margin: 0.75rem 0 0 0;
     padding: 0;
     display: flex;
     flex-direction: column;
