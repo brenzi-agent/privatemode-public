@@ -83,11 +83,13 @@ function isTimeRange(value: unknown): value is TimeRange {
 }
 
 function webUrl(value: unknown): string | undefined {
-  if (typeof value !== 'string' || !URL.canParse(value.trim())) {
+  if (typeof value !== 'string') return undefined;
+  try {
+    const { protocol, href } = new URL(value.trim());
+    return protocol === 'http:' || protocol === 'https:' ? href : undefined;
+  } catch {
     return undefined;
   }
-  const { protocol, href } = new URL(value.trim());
-  return protocol === 'http:' || protocol === 'https:' ? href : undefined;
 }
 
 export function parseWebToolCall(
