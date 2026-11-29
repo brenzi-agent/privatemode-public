@@ -6,16 +6,13 @@ import { storedCredential } from './storedCredential';
 
 export interface Authentication {
   identity: string;
-  credential: AuthCredential;
+  apiKey: string | null;
 }
 
-const ANONYMOUS: Authentication = {
-  identity: 'anonymous',
-  credential: {
-    type: 'anonymous',
-    value: 'placeholder',
-  } as unknown as AuthCredential,
-};
+const ANONYMOUS_CREDENTIAL = {
+  type: 'anonymous',
+  value: 'placeholder',
+} as unknown as AuthCredential;
 
 const FNV_OFFSET_BASIS = BigInt('0xcbf29ce484222325');
 const FNV_PRIME = BigInt('0x100000001b3');
@@ -30,11 +27,14 @@ function fingerprint(text: string): string {
 }
 
 function authenticationFor(key: string | null): Authentication {
-  if (key === null) return ANONYMOUS;
   return {
-    identity: `apiKey:${fingerprint(key)}`,
-    credential: { type: 'apiKey', value: key },
+    identity: key === null ? 'anonymous' : `apiKey:${fingerprint(key)}`,
+    apiKey: key,
   };
+}
+
+export function sdkCredential(key: string | null): AuthCredential {
+  return key === null ? ANONYMOUS_CREDENTIAL : { type: 'apiKey', value: key };
 }
 
 const storedApiKey = storedCredential('privatemode_api_key');

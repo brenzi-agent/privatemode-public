@@ -1,7 +1,11 @@
 import type { ExportedSecret, PrivatemodeAIOptions } from 'privatemode-ai';
 import { PrivatemodeAI } from 'privatemode-ai';
 import { get, writable } from 'svelte/store';
-import { authIdentity, currentAuthentication } from './authStore';
+import {
+  authIdentity,
+  currentAuthentication,
+  sdkCredential,
+} from './authStore';
 import { translate } from './i18n';
 
 export interface Model {
@@ -234,11 +238,9 @@ export async function initializeClient(): Promise<void> {
   modelsLoaded.set(false);
   modelsError.set(null);
   try {
-    const { identity, credential } = currentAuthentication();
-    const salt =
-      credential.type === 'apiKey'
-        ? await promptCacheSaltFor(credential.value)
-        : null;
+    const { identity, apiKey } = currentAuthentication();
+    const salt = apiKey === null ? null : await promptCacheSaltFor(apiKey);
+    const credential = sdkCredential(apiKey);
     const configuredManifestBytes = import.meta.env
       .VITE_PRIVATEMODE_MANIFEST_BASE64
       ? Uint8Array.from(
