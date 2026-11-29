@@ -84,9 +84,14 @@ if (DOMPurify.isSupported) {
   DOMPurify.addHook('afterSanitizeAttributes', (node) => {
     if (node.tagName !== 'A') return;
     const href = node.getAttribute('href');
-    if (href === null || !URL.canParse(href, location.href)) return;
-    const url = new URL(href, location.href);
-    if (url.origin === location.origin) {
+    if (href === null) return;
+    let url: URL;
+    try {
+      url = new URL(href, location.href);
+    } catch {
+      return;
+    }
+    if (url.hostname === location.hostname) {
       node.setAttribute('href', `${url.pathname}${url.search}`);
       return;
     }
@@ -121,6 +126,8 @@ export function renderMarkdown(content: string): string {
     DOMPurify.sanitize(rawHtml, {
       ALLOWED_TAGS,
       ALLOWED_ATTR: ALLOWED_ATTRIBUTES,
+      ALLOW_ARIA_ATTR: false,
+      ALLOW_DATA_ATTR: false,
       RETURN_DOM_FRAGMENT: true,
     }),
   );

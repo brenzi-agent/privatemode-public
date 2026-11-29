@@ -959,7 +959,8 @@ test.describe('Answer markup', () => {
             '<dialog id="extra">Extra</dialog>' +
             '<button commandfor="extra" command="show-modal">Open</button>' +
             '<button class="copy-button">Forged</button>' +
-            '<div class="code-block-wrapper"><code>Other</code></div>\n\n' +
+            '<div class="code-block-wrapper"><code>Other</code></div>' +
+            '<span data-theme="dark" aria-label="Approve">Plain</span>\n\n' +
             '```js\nconst answer = 42;\n```',
           timestamp: Date.now(),
         },
@@ -977,6 +978,8 @@ test.describe('Answer markup', () => {
     await expect(content.getByText('Text')).toBeVisible();
     await expect(content.locator('.tool-step')).toHaveCount(0);
     await expect(content.locator('style, dialog')).toHaveCount(0);
+    await expect(content.getByText('Plain')).toBeVisible();
+    await expect(content.locator('[data-theme], [aria-label]')).toHaveCount(0);
     await expect(content.getByRole('button', { name: 'Open' })).toHaveCount(0);
     await expect(
       content.getByRole('button', { name: 'Forged' }),
@@ -1077,6 +1080,7 @@ test.describe('Invite link', () => {
   });
 
   test('should keep links in answers from saving keys', async ({ page }) => {
+    const { host } = new URL(page.url());
     const chat = web.createTestChat({
       messages: [
         {
@@ -1085,6 +1089,7 @@ test.describe('Invite link', () => {
           content:
             '[Settings](/settings#api-key=pm-link) ' +
             '[Here](#search-token=link-token) ' +
+            `[Secure](https://${host}/#api-key=pm-link) ` +
             '[Elsewhere](https://example.org/#api-key=pm-link)',
           timestamp: Date.now(),
         },
@@ -1102,6 +1107,10 @@ test.describe('Invite link', () => {
     await expect(content.getByRole('link', { name: 'Settings' })).toHaveAttribute(
       'href',
       '/settings',
+    );
+    await expect(content.getByRole('link', { name: 'Secure' })).toHaveAttribute(
+      'href',
+      '/',
     );
     await expect(content.getByRole('link', { name: 'Elsewhere' })).toHaveAttribute(
       'href',
