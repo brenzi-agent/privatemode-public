@@ -9,6 +9,9 @@ import { createHash } from 'node:crypto';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Plugin, ResolvedConfig } from 'vite';
+import { connectOrigins, contentSecurityPolicyTag } from './csp.js';
+
+const HEAD = /(<head[^>]*>\n)/;
 
 async function collectFiles(dir: string): Promise<string[]> {
   const entries = await readdir(dir, { withFileTypes: true, recursive: true });
@@ -27,7 +30,10 @@ function toAbsoluteURL(immutableDir: string, filePath: string): string {
   return `/_app/immutable/${rel}`;
 }
 
-async function patchBuildFiles(buildDir: string): Promise<void> {
+async function patchBuildFiles(
+  buildDir: string,
+  origins: string[],
+): Promise<void> {
   const immutableDir = join(buildDir, '_app', 'immutable');
 
   // 1. Collect all immutable assets and compute their hashes.
@@ -70,6 +76,10 @@ async function patchBuildFiles(buildDir: string): Promise<void> {
         '',
       );
     }
+    html = html.replace(
+      /[ \t]*<meta http-equiv="Content-Security-Policy"[^>]*>\n?/g,
+      '',
+    );
 
     // Add (or update) integrity/crossorigin on modulepreload links so the
     // browser's preload cache matches what the import map declares.
@@ -85,7 +95,12 @@ async function patchBuildFiles(buildDir: string): Promise<void> {
     );
 
     // Inject the import map as the first child of <head>.
-    html = html.replace(/(<head[^>]*>\n)/, `$1\t${importMapTag}\n`);
+    if (!HEAD.test(html)) {
+      throw new Error(`SRI: ${htmlFile} has no <head> line`);
+    }
+    html = html.replace(HEAD, `$1\t${importMapTag}\n`);
+    const policyTag = contentSecurityPolicyTag(html, origins);
+    html = html.replace(HEAD, (head) => `${head}\t${policyTag}\n`);
 
     await writeFile(htmlFile, html);
     totalPatched++;
@@ -99,6 +114,7 @@ async function patchBuildFiles(buildDir: string): Promise<void> {
 
 export function sriPlugin(): Plugin {
   let rootDir: string;
+  let origins: string[];
 
   return {
     name: 'sveltekit-sri',
@@ -107,13 +123,14 @@ export function sriPlugin(): Plugin {
 
     configResolved(config: ResolvedConfig) {
       rootDir = config.root;
+      origins = connectOrigins(config.env);
     },
 
     // Kit 3 adapts the completed app in a post-ordered buildApp hook.
     buildApp: {
       order: 'post',
       async handler() {
-        await patchBuildFiles(join(rootDir, 'build'));
+        await patchBuildFiles(join(rootDir, 'build'), origins);
       },
     },
   };

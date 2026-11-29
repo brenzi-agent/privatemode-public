@@ -2,7 +2,6 @@ import adapter from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
 import { defineConfig } from 'vite';
-import { cspPlugin } from './scripts/csp.js';
 import { sriPlugin } from './scripts/sri.js';
 
 const versionName =
@@ -23,7 +22,6 @@ export default defineConfig({
       version: { name: versionName, pollInterval: 0 },
     }),
     sriPlugin(),
-    cspPlugin(),
   ],
   resolve: {
     // Resolve the SDK's OpenAI dependency from the application when the SDK is
