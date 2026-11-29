@@ -218,14 +218,14 @@
     ? $t('chat.signInUploads')
     : isUploadingDocuments
       ? $t('chat.uploadingDocuments')
-      : isGenerating
+      : answerRunning
         ? $t('chat.cannotAttachDocumentsGenerating')
         : !supportsFileUploads
           ? $t('chat.noDocumentUploadSupport')
           : $t('chat.attachDocuments');
   $: imageButtonTitle = $isLimitedMode
     ? $t('chat.signInUploads')
-    : isGenerating
+    : answerRunning
       ? $t('chat.cannotAttachImagesGenerating')
       : !supportsVision
         ? $t('chat.noImageSupport')
@@ -234,7 +234,7 @@
     ? $t('chat.signInUploads')
     : isUploadingAudio
       ? $t('chat.uploadingAudio')
-      : isGenerating
+      : answerRunning
         ? $t('chat.cannotAttachAudioGenerating')
         : !supportsFileUploads
           ? $t('chat.noAudioUploadSupport')
@@ -435,7 +435,7 @@
   }
 
   async function handlePaste(event: ClipboardEvent) {
-    if (isGenerating || isUploading) return;
+    if (answerRunning || isUploading) return;
     const items = event.clipboardData?.items;
     if (!items) return;
     const files: globalThis.File[] = [];
@@ -532,7 +532,7 @@
   }
 
   async function handleDroppedFiles(files: globalThis.File[]) {
-    if (isGenerating || isUploading) return;
+    if (answerRunning || isUploading) return;
     if (files.length === 0) return;
     if ($isLimitedMode) {
       showToast($t('chat.signInUploads'));
@@ -559,7 +559,7 @@
 
 <DropZone
   enabled={(supportsFileUploads || supportsVision) &&
-    !isGenerating &&
+    !answerRunning &&
     !isUploading}
   onDrop={handleDroppedFiles}
 />
@@ -658,7 +658,7 @@
               class="attach-button guest-attach"
               type="button"
               onclick={openKeySettings}
-              disabled={isGenerating}
+              disabled={answerRunning}
               aria-label={$t('chat.signInUploads')}
             >
               <Paperclip size={18} />
@@ -671,7 +671,7 @@
             <button
               class="attach-button"
               type="button"
-              disabled={isGenerating ||
+              disabled={answerRunning ||
                 isUploadingDocuments ||
                 !supportsFileUploads}
               onclick={() => fileInput?.click()}
@@ -688,7 +688,7 @@
             <button
               class="attach-button"
               type="button"
-              disabled={isGenerating ||
+              disabled={answerRunning ||
                 isUploadingAudio ||
                 !supportsFileUploads ||
                 !selectedTranscriptionModel}
@@ -707,7 +707,7 @@
               <button
                 class="attach-button"
                 type="button"
-                disabled={isGenerating}
+                disabled={answerRunning}
                 onclick={() => imageInput?.click()}
               >
                 <Image size={18} />
@@ -719,7 +719,7 @@
         {#if supportsExtendedThinking || supportsThinkingToggle}
           <ThinkingToggle
             active={thinkingButtonActive}
-            disabled={isGenerating}
+            disabled={answerRunning}
             onToggle={toggleThinking}
           />
         {/if}
