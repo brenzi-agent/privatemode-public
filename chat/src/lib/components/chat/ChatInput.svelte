@@ -21,6 +21,7 @@
   import ThinkingToggle from './ThinkingToggle.svelte';
   import WebSearchToggle from './WebSearchToggle.svelte';
   import { webSearchAvailable } from '#lib/searchStore.js';
+  import { promptCacheSalt } from '#lib/promptCacheSalt.js';
   import {
     WEB_SEARCH_TOOLS,
     parseWebToolCall,
@@ -313,6 +314,7 @@
               run: runWebTool,
             }
           : undefined,
+        promptCacheSalt: $isLimitedMode ? undefined : promptCacheSalt(),
         signal: abortController.signal,
       });
     } catch (error) {

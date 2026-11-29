@@ -99,6 +99,7 @@ export interface SendOptions {
   reasoningEffort?: ReasoningEffort;
   thinkingToggle?: { paramName: string; enabled: boolean };
   tools?: ToolHarness;
+  promptCacheSalt?: string;
   signal: AbortSignal;
 }
 
@@ -137,6 +138,7 @@ type ContentPart =
 type PrivatemodeChatCompletionCreateParams =
   OpenAI.ChatCompletionCreateParamsStreaming & {
     chat_template_kwargs?: Record<string, boolean>;
+    cache_salt?: string;
   };
 
 function textApiMessage(
@@ -674,6 +676,7 @@ function createChatStore() {
         reasoningEffort,
         thinkingToggle,
         tools,
+        promptCacheSalt,
         signal,
       } = options;
 
@@ -851,6 +854,9 @@ function createChatStore() {
           };
           if (offeredTools) {
             requestBody.tools = offeredTools.definitions;
+          }
+          if (promptCacheSalt) {
+            requestBody.cache_salt = promptCacheSalt;
           }
           if (reasoningEffort) {
             requestBody.reasoning_effort = reasoningEffort;

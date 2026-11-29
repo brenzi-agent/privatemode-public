@@ -2,6 +2,7 @@ import { goto } from '$app/navigation';
 import { resolve } from '$app/paths';
 import type { AuthCredential } from 'privatemode-ai';
 import { derived, get } from 'svelte/store';
+import { rotatePromptCacheSalt } from './promptCacheSalt';
 import { storedSecret } from './secretStore';
 
 export interface AuthSession {
@@ -40,9 +41,15 @@ export function currentAuthSession(): AuthSession {
   return sessionFor(get(apiKey));
 }
 
-export const saveApiKey = storedApiKey.save;
+export function saveApiKey(value: string): void {
+  storedApiKey.save(value);
+  rotatePromptCacheSalt();
+}
 
-export const removeApiKey = storedApiKey.remove;
+export function removeApiKey(): void {
+  storedApiKey.remove();
+  rotatePromptCacheSalt();
+}
 
 export function signIn(): Promise<void> {
   return goto(resolve('/settings'));
