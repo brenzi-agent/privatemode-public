@@ -53,6 +53,8 @@ test('static build protects every JavaScript module with SRI', async () => {
 test('static build allows only its own inline scripts', async () => {
   const buildDir = process.env.WEB_APP_DIR ?? 'build';
   const html = await readFile(join(buildDir, 'index.html'), 'utf8');
+  expect(html.indexOf('<meta charset="utf-8" />')).toBeGreaterThan(0);
+  expect(html.indexOf('<meta charset="utf-8" />')).toBeLessThan(1024);
   const meta = html.match(
     /<meta http-equiv="Content-Security-Policy" content="([^"]+)">/,
   );
@@ -730,14 +732,15 @@ test.describe('Content security policy', () => {
     expect(await web.policyViolations(page)).toEqual([]);
   });
 
-  test('should block remote images in answers', async ({ page }) => {
-    const imageURL = 'https://example.org/remote.png';
+  test('should render no images from answers', async ({ page }) => {
     const chat = web.createTestChat({
       messages: [
         {
           id: crypto.randomUUID(),
           role: 'assistant',
-          content: `![remote](${imageURL})`,
+          content:
+            'Before ![remote](https://example.org/remote.png) ' +
+            '<a href="https://example.org/"><img src="data:image/gif;base64,R0lGODlhAQABAAAAACw="></a> after',
           timestamp: Date.now(),
         },
       ],
@@ -750,12 +753,10 @@ test.describe('Content security policy', () => {
       .filter({ hasText: 'Test Chat' })
       .click();
 
-    await expect(
-      page.locator(`.message.assistant img[src="${imageURL}"]`),
-    ).toBeAttached();
-    await expect
-      .poll(() => web.policyViolations(page))
-      .toContain(`img-src ${imageURL}`);
+    const content = page.locator('.message.assistant .message-content');
+    await expect(content.getByText(/Before/)).toBeVisible();
+    await expect(content.locator('img')).toHaveCount(0);
+    expect(await web.policyViolations(page)).toEqual([]);
   });
 });
 
@@ -941,7 +942,12 @@ test.describe('Answer markup', () => {
     await web.resetApp(page);
   });
 
-  test('should keep answers to text, links and code', async ({ page }) => {
+  test('should keep answers to their own text, links and code', async ({
+    page,
+  }) => {
+    await page
+      .context()
+      .grantPermissions(['clipboard-read', 'clipboard-write']);
     const chat = web.createTestChat({
       messages: [
         {
@@ -952,7 +958,8 @@ test.describe('Answer markup', () => {
             '<a href="//example.org/" style="color:red" popover>Source</a>' +
             '<dialog id="extra">Extra</dialog>' +
             '<button commandfor="extra" command="show-modal">Open</button>' +
-            '<button class="copy-button">Forged</button>\n\n' +
+            '<button class="copy-button">Forged</button>' +
+            '<div class="code-block-wrapper"><code>Other</code></div>\n\n' +
             '```js\nconst answer = 42;\n```',
           timestamp: Date.now(),
         },
@@ -980,8 +987,13 @@ test.describe('Answer markup', () => {
     await expect(link).toHaveAttribute('target', '_blank');
     await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
     const codeBlock = content.locator('.code-block-wrapper');
-    await expect(codeBlock.locator('.copy-button')).toHaveCount(1);
+    await expect(codeBlock).toHaveCount(1);
     await expect(codeBlock.locator('code')).toHaveText('const answer = 42;');
+    await codeBlock.hover();
+    await codeBlock.locator('.copy-button').click();
+    await expect
+      .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+      .toBe('const answer = 42;');
   });
 });
 
@@ -1009,4 +1021,63 @@ test.describe('Settings secrets', () => {
       expect(save!.y).toBeGreaterThanOrEqual(input!.y + input!.height);
     });
   }
+});
+
+test.describe('Invite link', () => {
+  test.beforeEach(async ({ page }) => {
+    await web.resetApp(page);
+  });
+
+  async function stored(page: Page) {
+    return page.evaluate(() => ({
+      apiKey: localStorage.getItem('privatemode_api_key'),
+      searchToken: localStorage.getItem('privatemode_search_token'),
+    }));
+  }
+
+  test('should save the keys of an invite link and clean the address', async ({
+    page,
+  }) => {
+    await page.goto('/settings#api-key=pm-invite-1234&search-token=invite-token');
+
+    await expect
+      .poll(() => stored(page))
+      .toEqual({ apiKey: 'pm-invite-1234', searchToken: 'invite-token' });
+    expect(new URL(page.url()).hash).toBe('');
+    expect(new URL(page.url()).pathname).toBe('/settings');
+  });
+
+  test('should ask before an invite link replaces saved keys', async ({
+    page,
+  }) => {
+    await page.evaluate(() => localStorage.setItem('privatemode_api_key', 'pm-old'));
+    await page.reload();
+
+    page.once('dialog', (dialog) => dialog.dismiss());
+    await page.goto('/#api-key=pm-new');
+    await expect.poll(() => new URL(page.url()).hash).toBe('');
+    expect((await stored(page)).apiKey).toBe('pm-old');
+
+    page.once('dialog', (dialog) => dialog.accept());
+    await page.goto('/#api-key=pm-newer');
+    await expect.poll(async () => (await stored(page)).apiKey).toBe('pm-newer');
+  });
+
+  test('should copy an invite link with the entered keys', async ({ page }) => {
+    await page
+      .context()
+      .grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.locator('a[href="/settings"]').click();
+    const section = settingsSection(page, 'Invite link');
+    await section.getByLabel('API key for the invite link').fill(' pm-share ');
+    await section
+      .getByLabel('Search access token for the invite link')
+      .fill('share token');
+    await section.getByRole('button', { name: 'Copy invite link' }).click();
+
+    const origin = new URL(page.url()).origin;
+    await expect
+      .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+      .toBe(`${origin}/#api-key=pm-share&search-token=share+token`);
+  });
 });

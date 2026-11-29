@@ -26,8 +26,10 @@
   } from '#lib/transcriptionStore.js';
   import type { TranscriptionModelID } from '#lib/transcriptionStore.js';
   import { onMount } from 'svelte';
+  import { inviteLink } from '#lib/inviteLink.js';
+  import { showToast } from '#lib/toastStore.js';
 
-  interface SecretField {
+  interface CredentialField {
     label: string;
     placeholder: string;
     activeText: string | null;
@@ -40,6 +42,7 @@
   let showDeleteConfirm = $state(false);
   const apiKeyInput = $state({ value: '' });
   const searchTokenInput = $state({ value: '' });
+  const invite = $state({ apiKey: '', searchToken: '' });
   const searchHost = SEARCH_MCP_URL === '' ? '' : new URL(SEARCH_MCP_URL).host;
   let currentTheme = $state<ThemePreference>('system');
   let currentLocalePreference = $state<LocalePreference>('system');
@@ -120,6 +123,16 @@
     searchTokenInput.value = '';
   }
 
+  function handleCopyInviteLink(event: SubmitEvent) {
+    event.preventDefault();
+    navigator.clipboard
+      .writeText(inviteLink(invite.apiKey, invite.searchToken))
+      .then(() => showToast($t('settings.inviteCopied')))
+      .catch(() =>
+        showToast($t('settings.inviteCopyFailed'), { type: 'error' }),
+      );
+  }
+
   function handleDeleteAllChats() {
     chatStore.clear();
     showDeleteConfirm = false;
@@ -131,7 +144,7 @@
   }
 </script>
 
-{#snippet secretField(field: SecretField)}
+{#snippet credentialField(field: CredentialField)}
   {#if field.activeText !== null}
     <p class="secret-active">{field.activeText}</p>
     <button
@@ -162,7 +175,7 @@
         type="submit"
         disabled={field.input.value.trim() === ''}
       >
-        {$t('settings.apiKeySave')}
+        {$t('settings.save')}
       </button>
     </form>
   {/if}
@@ -191,7 +204,7 @@
           rel="noopener noreferrer">{$t('settings.apiKeyCreate')}</a
         >
       </p>
-      {@render secretField({
+      {@render credentialField({
         label: $t('settings.apiKey'),
         placeholder: $t('settings.apiKeyPlaceholder'),
         activeText:
@@ -211,7 +224,7 @@
         <p class="setting-description">
           {$t('settings.webSearchDescription', { host: searchHost })}
         </p>
-        {@render secretField({
+        {@render credentialField({
           label: $t('settings.webSearchToken'),
           placeholder: $t('settings.webSearchTokenPlaceholder'),
           activeText:
@@ -223,6 +236,44 @@
         })}
       </section>
     {/if}
+
+    <section class="setting-section">
+      <h2>{$t('settings.invite')}</h2>
+      <p class="setting-description">{$t('settings.inviteDescription')}</p>
+      <form
+        class="secret-form"
+        onsubmit={handleCopyInviteLink}
+      >
+        <input
+          class="secret-input"
+          type="password"
+          autocomplete="off"
+          spellcheck="false"
+          aria-label={$t('settings.inviteApiKey')}
+          placeholder={$t('settings.apiKeyPlaceholder')}
+          bind:value={invite.apiKey}
+        />
+        {#if searchHost !== ''}
+          <input
+            class="secret-input"
+            type="password"
+            autocomplete="off"
+            spellcheck="false"
+            aria-label={$t('settings.inviteSearchToken')}
+            placeholder={$t('settings.webSearchTokenPlaceholder')}
+            bind:value={invite.searchToken}
+          />
+        {/if}
+        <button
+          class="theme-option secret-save"
+          type="submit"
+          disabled={invite.apiKey.trim() === '' &&
+            invite.searchToken.trim() === ''}
+        >
+          {$t('settings.inviteCopy')}
+        </button>
+      </form>
+    </section>
 
     <section class="setting-section">
       <h2>{$t('settings.appearance')}</h2>

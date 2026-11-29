@@ -7,6 +7,7 @@
   import { initLocale, t } from '#lib/i18n.js';
   import { initializeClient } from '#lib/clientStore.js';
   import { authIdentity } from '#lib/authStore.js';
+  import { acceptInviteLink } from '#lib/inviteLink.js';
   import { onMount } from 'svelte';
   import { get } from 'svelte/store';
   import '@fontsource-variable/inter/wght.css';
@@ -17,6 +18,8 @@
     let disposed = false;
     const themeCleanup = initTheme();
     const localeCleanup = initLocale();
+    acceptInviteLink();
+    window.addEventListener('hashchange', acceptInviteLink);
 
     // Serialize client (re-)initialization. If the auth identity changes while
     // an init is still in flight, queue a follow-up run instead of dropping it,
@@ -51,6 +54,7 @@
 
     return () => {
       disposed = true;
+      window.removeEventListener('hashchange', acceptInviteLink);
       unsubscribeAuth();
       if (typeof themeCleanup === 'function') themeCleanup();
       localeCleanup();

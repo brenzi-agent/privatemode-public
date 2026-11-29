@@ -73,7 +73,7 @@ export const de: Record<TranslationKey, string> = {
   'settings.apiKeyCreate':
     'Erstelle einen API-Schlüssel im Privatemode-Portal',
   'settings.apiKeyPlaceholder': 'API-Schlüssel einfügen',
-  'settings.apiKeySave': 'Speichern',
+  'settings.save': 'Speichern',
   'settings.apiKeyActive':
     'Der API-Schlüssel mit der Endung {suffix} ist aktiv.',
   'settings.apiKeyRemove': 'API-Schlüssel entfernen',
@@ -85,6 +85,17 @@ export const de: Record<TranslationKey, string> = {
   'settings.webSearchTokenActive':
     'Ein Zugriffstoken ist in diesem Browser gespeichert.',
   'settings.webSearchTokenRemove': 'Zugriffstoken entfernen',
+  'settings.invite': 'Einladungslink',
+  'settings.inviteDescription':
+    'Erstelle einen Link, der einen API-Schlüssel und das Zugriffstoken der Suche im Browser speichert, der ihn öffnet. Die Schlüssel stehen nach dem # des Links, den Browser nicht an diesen Server senden. Wer den Link hat, kann sie nutzen; sende ihn deshalb über einen privaten Kanal.',
+  'settings.inviteApiKey': 'API-Schlüssel für den Einladungslink',
+  'settings.inviteSearchToken': 'Zugriffstoken der Suche für den Einladungslink',
+  'settings.inviteCopy': 'Einladungslink kopieren',
+  'settings.inviteCopied': 'Einladungslink kopiert.',
+  'settings.inviteCopyFailed': 'Der Einladungslink konnte nicht kopiert werden.',
+  'invite.saved': 'Die Schlüssel aus dem Link sind in diesem Browser gespeichert.',
+  'invite.replace':
+    'Dieser Link ersetzt den API-Schlüssel oder das Zugriffstoken der Suche, die in diesem Browser gespeichert sind. Ersetzen?',
   'settings.dangerZone': 'Gefahrenzone',
   'settings.dangerDescription': 'Alle Unterhaltungen dauerhaft löschen',
   'settings.deleteAllChats': 'Alle Chats löschen',
@@ -137,6 +148,10 @@ export const de: Record<TranslationKey, string> = {
   'webSearch.search': 'Suche',
   'webSearch.read': 'Seite lesen',
   'webSearch.timeRange': 'Zeitraum: {value}',
+  'webSearch.day': 'letzter Tag',
+  'webSearch.week': 'letzte Woche',
+  'webSearch.month': 'letzter Monat',
+  'webSearch.year': 'letztes Jahr',
   'webSearch.language': 'Sprache: {value}',
   'webSearch.pending': 'Wartet auf deine Freigabe',
   'webSearch.running': 'Läuft',
