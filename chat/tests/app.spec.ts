@@ -881,7 +881,7 @@ test.describe('Web search', () => {
     const steps = page.getByRole('list', { name: 'Web access' });
     await expect(steps.getByText(query, { exact: true })).toBeVisible();
     await expect(steps.getByText(url, { exact: true })).toBeVisible();
-    await expect(steps.getByText('Time range: week')).toBeVisible();
+    await expect(steps.getByText('Time range: past week')).toBeVisible();
     await expect(steps.getByText('Done', { exact: true })).toBeVisible();
     await expect(steps.getByText('Skipped', { exact: true })).toBeVisible();
     expect(
@@ -1050,17 +1050,28 @@ test.describe('Invite link', () => {
   test('should ask before an invite link replaces saved keys', async ({
     page,
   }) => {
-    await page.evaluate(() => localStorage.setItem('privatemode_api_key', 'pm-old'));
+    await page.evaluate(() =>
+      localStorage.setItem('privatemode_api_key', 'pm-old'),
+    );
     await page.reload();
+    const answers = ['dismiss', 'accept'];
+    const dialogs: string[] = [];
+    page.on('dialog', async (dialog) => {
+      dialogs.push(dialog.message());
+      if (answers.shift() === 'accept') await dialog.accept();
+      else await dialog.dismiss();
+    });
 
-    page.once('dialog', (dialog) => dialog.dismiss());
     await page.goto('/#api-key=pm-new');
     await expect.poll(() => new URL(page.url()).hash).toBe('');
+    await expect.poll(() => dialogs.length).toBe(1);
     expect((await stored(page)).apiKey).toBe('pm-old');
 
-    page.once('dialog', (dialog) => dialog.accept());
     await page.goto('/#api-key=pm-newer');
-    await expect.poll(async () => (await stored(page)).apiKey).toBe('pm-newer');
+    await expect
+      .poll(async () => (await stored(page)).apiKey)
+      .toBe('pm-newer');
+    expect(dialogs).toHaveLength(2);
   });
 
   test('should copy an invite link with the entered keys', async ({ page }) => {
