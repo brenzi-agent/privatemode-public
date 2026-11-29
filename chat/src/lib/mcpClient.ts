@@ -12,11 +12,6 @@ interface ToolCallResult {
   isError?: boolean;
 }
 
-export interface McpToolOutput {
-  text: string;
-  isError: boolean;
-}
-
 class McpError extends Error {
   constructor(
     message: string,
@@ -56,13 +51,14 @@ async function responseMessage(
   return message;
 }
 
-function toolOutput(result: unknown): McpToolOutput {
+function toolText(result: unknown): string {
   const { content = [], isError = false } = (result ?? {}) as ToolCallResult;
   const text = content
     .filter((part) => part.type === 'text' && part.text !== undefined)
     .map((part) => part.text)
     .join('\n');
-  return { text, isError };
+  if (isError) throw new McpError(text || 'The tool failed.');
+  return text;
 }
 
 export class McpSession {
@@ -146,17 +142,17 @@ export class McpSession {
     name: string,
     args: Record<string, unknown>,
     signal: AbortSignal,
-  ): Promise<McpToolOutput> {
+  ): Promise<string> {
     if (this.negotiatedVersion === null) await this.initialize(signal);
     const params = { name, arguments: args };
     try {
       const { result } = await this.request('tools/call', params, signal);
-      return toolOutput(result);
+      return toolText(result);
     } catch (error) {
       if (!(error instanceof McpError) || error.status !== 404) throw error;
       await this.initialize(signal);
       const { result } = await this.request('tools/call', params, signal);
-      return toolOutput(result);
+      return toolText(result);
     }
   }
 }

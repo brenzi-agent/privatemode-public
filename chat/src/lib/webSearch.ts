@@ -33,11 +33,5 @@ export async function runWebTool(
   if (session?.token !== token) {
     session = { token, mcp: new McpSession(SEARCH_MCP_URL, token) };
   }
-  const output = await session.mcp.callTool(
-    request.tool,
-    mcpArguments(request),
-    signal,
-  );
-  if (output.isError) throw new Error(output.text || 'The tool failed.');
-  return output.text;
+  return session.mcp.callTool(request.tool, mcpArguments(request), signal);
 }

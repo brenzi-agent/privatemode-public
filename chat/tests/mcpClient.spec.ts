@@ -30,12 +30,12 @@ function initialized(sessionId: string): Reply {
       : new Response(null, { status: 202 });
 }
 
-function toolResult(text: string): Reply {
+function toolResult(text: string, isError = false): Reply {
   return (_method, id) =>
     eventStream({
       jsonrpc: '2.0',
       id,
-      result: { content: [{ type: 'text', text }], isError: false },
+      result: { content: [{ type: 'text', text }], isError },
     });
 }
 
@@ -90,10 +90,22 @@ test('mcp sessions call tools in the negotiated session', async () => {
     expect(request.headers.get('MCP-Protocol-Version')).toBe('2025-03-26');
   }
   expect(sent[3].params).toEqual({ name: 'tool', arguments: { query: 'b' } });
-  expect(outputs).toEqual([
-    { text: 'first', isError: false },
-    { text: 'second', isError: false },
-  ]);
+  expect(outputs).toEqual(['first', 'second']);
+});
+
+test('mcp sessions report a failed tool with its text', async () => {
+  await withServer(
+    [
+      initialized('session-1'),
+      initialized('session-1'),
+      toolResult('Rate limit exceeded', true),
+    ],
+    async (session) => {
+      await expect(
+        session.callTool('tool', {}, new AbortController().signal),
+      ).rejects.toThrow('Rate limit exceeded');
+    },
+  );
 });
 
 test('mcp sessions start again when the server no longer knows them', async () => {
@@ -109,7 +121,7 @@ test('mcp sessions start again when the server no longer knows them', async () =
     async (session) => {
       expect(
         await session.callTool('tool', {}, new AbortController().signal),
-      ).toEqual({ text: 'found', isError: false });
+      ).toBe('found');
     },
   );
 
