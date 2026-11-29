@@ -19,6 +19,7 @@
   import TokenIndicator from './TokenIndicator.svelte';
   import ThinkingToggle from './ThinkingToggle.svelte';
   import RecordButton from './RecordButton.svelte';
+  import { failedRecordings } from '#lib/voiceRecording.js';
   import WebSearchToggle from './WebSearchToggle.svelte';
   import {
     webAccessAllowedInNewChats,
@@ -79,8 +80,7 @@
   const canRecordVoice =
     typeof MediaRecorder !== 'undefined' &&
     typeof navigator.mediaDevices?.getUserMedia === 'function';
-  let recordingVoice = false;
-  let failedRecording: globalThis.File | null = null;
+  let isRecording = false;
   let isUploadingDocuments = false;
   let audioUploads = 0;
   let attachedFiles: AttachedFile[] = [];
@@ -177,7 +177,7 @@
     !anonymousBlocked &&
     !chatDisabled &&
     !isUploading &&
-    !recordingVoice &&
+    !isRecording &&
     !!privatemodeAIClient;
   $: supportsFileUploads = activeModel
     ? (modelConfig[activeModel]?.supportsFileUploads ?? false)
@@ -374,7 +374,7 @@
     const name = error instanceof DOMException ? error.name : '';
     showErrorToast(
       name === 'NotAllowedError'
-        ? $t('error.microphoneBlocked')
+        ? $t('error.microphoneNotGranted')
         : name === 'NotFoundError'
           ? $t('error.microphoneMissing')
           : $t('error.recordVoice', {
@@ -405,7 +405,11 @@
   }
 
   async function transcribeRecording(file: globalThis.File) {
-    failedRecording = (await uploadAudioFiles([file])) ? null : file;
+    const transcribed = await uploadAudioFiles([file]);
+    failedRecordings.update((files) => {
+      const others = files.filter((failed) => failed !== file);
+      return transcribed ? others : [...others, file];
+    });
   }
 
   async function uploadAudioFiles(files: globalThis.File[]): Promise<boolean> {
@@ -499,16 +503,6 @@
 
   function removeFile(index: number) {
     attachedFiles = attachedFiles.filter((_, i) => i !== index);
-  }
-
-  function handleImageSelect(event: Event) {
-    const target = event.target as HTMLInputElement;
-    const files = target.files;
-    if (!files || files.length === 0) return;
-    for (const file of files) {
-      readImageFile(file);
-    }
-    target.value = '';
   }
 
   function removeImage(index: number) {
@@ -617,26 +611,27 @@
         {/each}
       </div>
     {/if}
-    {#if failedRecording}
-      {@const recording = failedRecording}
+    {#each $failedRecordings as file (file)}
       <div
         class="failed-recording"
         role="alert"
       >
-        <span>{$t('chat.recordingFailed')}</span>
+        <span>{$t('chat.recordingFailed', { name: file.name })}</span>
         <button
           type="button"
           disabled={isUploadingAudio}
-          onclick={() => transcribeRecording(recording)}
+          onclick={() => transcribeRecording(file)}
           >{$t('chat.retryTranscription')}</button
         >
         <button
           type="button"
-          onclick={() => (failedRecording = null)}
-          >{$t('chat.discardRecording')}</button
+          onclick={() =>
+            failedRecordings.update((files) =>
+              files.filter((failed) => failed !== file),
+            )}>{$t('chat.discardRecording')}</button
         >
       </div>
-    {/if}
+    {/each}
     <textarea
       bind:this={textarea}
       bind:value={message}
@@ -670,7 +665,7 @@
           accept={SUPPORTED_IMAGE_TYPES.join(',')}
           capture="environment"
           bind:this={imageInput}
-          onchange={handleImageSelect}
+          onchange={handleFileSelect}
           style="display: none;"
         />
       {/if}
@@ -714,7 +709,7 @@
                 isUploadingAudio ||
                 !supportsFileUploads ||
                 !selectedTranscriptionModel}
-              onRecordingChange={(recording) => (recordingVoice = recording)}
+              onRecordingChange={(active) => (isRecording = active)}
               onRecorded={transcribeRecording}
               onDiscarded={() => showToast($t('chat.recordingDiscarded'))}
               onError={showRecordingError}
@@ -725,7 +720,7 @@
               <button
                 class="attach-button"
                 type="button"
-                disabled={answerRunning}
+                disabled={answerRunning || isUploading}
                 onclick={() => imageInput?.click()}
               >
                 <Camera size={18} />
@@ -778,7 +773,7 @@
               ? $t('chat.signInContinue')
               : wouldExceedLimit
                 ? $t('chat.tokenLimit')
-                : recordingVoice
+                : isRecording
                   ? $t('chat.stopRecordingFirst')
                   : $t('chat.sendMessage')}
           >

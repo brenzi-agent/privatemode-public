@@ -1,11 +1,34 @@
+import { writable } from 'svelte/store';
+
+export const MAX_AUDIO_FILE_SIZE_BYTES = 50 * 1024 * 1024;
+
 const MAX_RECORDING_MS = 59 * 60 * 1000;
+const MAX_RECORDING_BYTES = MAX_AUDIO_FILE_SIZE_BYTES - 1024 * 1024;
 const CHUNK_MS = 1000;
 const STOP_TIMEOUT_MS = 2000;
 const AUDIO_BITS_PER_SECOND = 32_000;
 
+export const failedRecordings = writable<globalThis.File[]>([]);
+
 export interface VoiceRecording {
   file: Promise<globalThis.File>;
   stop: () => void;
+}
+
+function keepScreenOn(): () => void {
+  let lock: Promise<WakeLockSentinel | undefined> | undefined;
+  const request = () => {
+    lock = navigator.wakeLock?.request('screen').catch(() => undefined);
+  };
+  const requestWhenVisible = () => {
+    if (document.visibilityState === 'visible') request();
+  };
+  request();
+  document.addEventListener('visibilitychange', requestWhenVisible);
+  return () => {
+    document.removeEventListener('visibilitychange', requestWhenVisible);
+    lock?.then((sentinel) => sentinel?.release());
+  };
 }
 
 export async function startVoiceRecording(): Promise<VoiceRecording> {
@@ -17,27 +40,23 @@ export async function startVoiceRecording(): Promise<VoiceRecording> {
     const recorder = new MediaRecorder(stream, {
       audioBitsPerSecond: AUDIO_BITS_PER_SECOND,
     });
-    const chunks: Blob[] = [];
-    recorder.addEventListener('dataavailable', (event) =>
-      chunks.push(event.data),
-    );
-    const startedAt = new Date();
-    recorder.start(CHUNK_MS);
-    const wakeLock = navigator.wakeLock
-      ?.request('screen')
-      .catch(() => undefined);
-
+    let limit: ReturnType<typeof setTimeout> | undefined;
+    let releaseScreen = () => {};
     let resolveFile: (file: globalThis.File) => void = () => {};
     const file = new Promise<globalThis.File>((resolve) => {
       resolveFile = resolve;
     });
+    const chunks: Blob[] = [];
+    let recordedBytes = 0;
     let finished = false;
+    const startedAt = new Date();
+
     const finish = () => {
       if (finished) return;
       finished = true;
       clearTimeout(limit);
       release();
-      wakeLock?.then((lock) => lock?.release());
+      releaseScreen();
       const type = recorder.mimeType.split(';')[0] || 'audio/webm';
       const time = startedAt.toTimeString().slice(0, 8).replaceAll(':', '-');
       const name = `voice-recording-${time}.${type.split('/')[1]}`;
@@ -47,8 +66,16 @@ export async function startVoiceRecording(): Promise<VoiceRecording> {
       if (recorder.state !== 'inactive') recorder.stop();
       setTimeout(finish, STOP_TIMEOUT_MS);
     };
+
+    recorder.addEventListener('dataavailable', (event) => {
+      chunks.push(event.data);
+      recordedBytes += event.data.size;
+      if (recordedBytes >= MAX_RECORDING_BYTES) stop();
+    });
     recorder.addEventListener('stop', finish, { once: true });
-    const limit = setTimeout(stop, MAX_RECORDING_MS);
+    recorder.start(CHUNK_MS);
+    limit = setTimeout(stop, MAX_RECORDING_MS);
+    releaseScreen = keepScreenOn();
     return { file, stop };
   } catch (error) {
     release();

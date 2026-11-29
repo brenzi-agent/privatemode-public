@@ -197,11 +197,11 @@ export const de: Record<TranslationKey, string> = {
     'Während der Antworterstellung können keine Dateien angehängt werden',
   'chat.noFileUploadSupport':
     'Das ausgewählte Modell unterstützt keine Datei-Uploads',
-  'chat.recordVoice': 'Sprache aufnehmen',
+  'chat.recordVoice': 'Sprachnachricht aufnehmen',
   'chat.stopRecording': 'Aufnahme beenden',
   'chat.stopRecordingFirst': 'Beende zuerst die Aufnahme',
   'chat.recordingDiscarded': 'Die Sprachaufnahme wurde verworfen.',
-  'chat.recordingFailed': 'Die Sprachaufnahme konnte nicht transkribiert werden.',
+  'chat.recordingFailed': '{name} konnte nicht transkribiert werden.',
   'chat.retryTranscription': 'Erneut versuchen',
   'chat.discardRecording': 'Verwerfen',
   'chat.cannotTakePhotosGenerating':
@@ -251,8 +251,8 @@ export const de: Record<TranslationKey, string> = {
   'error.noTranscriptionModel': 'Kein Transkriptionsmodell ist verfügbar.',
   'error.uploadAudio': 'Audio konnte nicht hochgeladen werden: {error}.',
   'error.recordVoice': 'Aufnahme fehlgeschlagen: {error}.',
-  'error.microphoneBlocked':
-    'Das Mikrofon ist blockiert. Erlaube es für diese Website in den Website-Einstellungen des Browsers und für den Browser in den Datenschutzeinstellungen des Geräts.',
+  'error.microphoneNotGranted':
+    'Der Zugriff auf das Mikrofon wurde nicht erlaubt. Ist er blockiert, erlaube ihn für diese Website in den Website-Einstellungen des Browsers und für den Browser in den Datenschutzeinstellungen des Geräts.',
   'error.microphoneMissing': 'Es wurde kein Mikrofon gefunden.',
   'error.uploadFile': 'Datei konnte nicht hochgeladen werden: {error}.',
   'error.unknown': 'Unbekannter Fehler',

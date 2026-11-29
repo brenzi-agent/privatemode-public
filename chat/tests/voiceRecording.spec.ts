@@ -1,22 +1,23 @@
 import { expect, test } from '@playwright/test';
-import { startVoiceRecording } from '../src/lib/voiceRecording';
+import {
+  MAX_AUDIO_FILE_SIZE_BYTES,
+  startVoiceRecording,
+} from '../src/lib/voiceRecording';
 
 interface Microphone {
   stopped: boolean;
-  recorder?: { endByItself: () => void };
+  screenLocks: number;
+  screenReleases: number;
+  page: EventTarget & { visibilityState: string };
+  recorder?: { endByItself: () => void; deliver: (size: number) => void };
 }
 
-const realNavigator = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
-const realRecorder = Object.getOwnPropertyDescriptor(
-  globalThis,
-  'MediaRecorder',
+const realGlobals = (['navigator', 'MediaRecorder', 'document'] as const).map(
+  (name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)] as const,
 );
 
 test.afterEach(() => {
-  for (const [name, descriptor] of [
-    ['navigator', realNavigator],
-    ['MediaRecorder', realRecorder],
-  ] as const) {
+  for (const [name, descriptor] of realGlobals) {
     if (descriptor) Object.defineProperty(globalThis, name, descriptor);
     else Reflect.deleteProperty(globalThis, name);
   }
@@ -26,9 +27,20 @@ function installMicrophone(
   mimeType: string,
   failure?: 'constructor' | 'start' | 'silentStop',
 ): Microphone {
-  const microphone: Microphone = { stopped: false };
+  const microphone: Microphone = {
+    stopped: false,
+    screenLocks: 0,
+    screenReleases: 0,
+    page: Object.assign(new EventTarget(), { visibilityState: 'visible' }),
+  };
   const stream = {
     getTracks: () => [{ stop: () => (microphone.stopped = true) }],
+  };
+  const wakeLock = {
+    request: async () => {
+      microphone.screenLocks++;
+      return { release: async () => void microphone.screenReleases++ };
+    },
   };
   class FakeRecorder extends EventTarget {
     readonly mimeType = mimeType;
@@ -37,7 +49,15 @@ function installMicrophone(
     constructor() {
       super();
       if (failure === 'constructor') throw new Error('unsupported');
-      microphone.recorder = { endByItself: () => this.stop() };
+      microphone.recorder = {
+        endByItself: () => this.stop(),
+        deliver: (size) =>
+          this.dispatchEvent(
+            Object.assign(new Event('dataavailable'), {
+              data: new Blob([new Uint8Array(size)]),
+            }),
+          ),
+      };
     }
 
     start() {
@@ -60,11 +80,15 @@ function installMicrophone(
     }
   }
   Object.defineProperty(globalThis, 'navigator', {
-    value: { mediaDevices: { getUserMedia: async () => stream } },
+    value: { mediaDevices: { getUserMedia: async () => stream }, wakeLock },
     configurable: true,
   });
   Object.defineProperty(globalThis, 'MediaRecorder', {
     value: FakeRecorder,
+    configurable: true,
+  });
+  Object.defineProperty(globalThis, 'document', {
+    value: microphone.page,
     configurable: true,
   });
   return microphone;
@@ -125,3 +149,28 @@ for (const failure of ['constructor', 'start'] as const) {
     expect(microphone.stopped).toBe(true);
   });
 }
+
+test('voice recordings keep the screen on until they finish', async () => {
+  const microphone = installMicrophone('audio/webm');
+  const recording = await startVoiceRecording();
+  await expect.poll(() => microphone.screenLocks).toBe(1);
+
+  microphone.page.dispatchEvent(new Event('visibilitychange'));
+  await expect.poll(() => microphone.screenLocks).toBe(2);
+  recording.stop();
+  await recording.file;
+
+  await expect.poll(() => microphone.screenReleases).toBe(1);
+  microphone.page.dispatchEvent(new Event('visibilitychange'));
+  expect(microphone.screenLocks).toBe(2);
+});
+
+test('voice recordings stop before they exceed the upload limit', async () => {
+  const microphone = installMicrophone('audio/webm');
+  const recording = await startVoiceRecording();
+
+  microphone.recorder!.deliver(MAX_AUDIO_FILE_SIZE_BYTES - 1024 * 1024);
+  await recording.file;
+
+  expect(microphone.stopped).toBe(true);
+});

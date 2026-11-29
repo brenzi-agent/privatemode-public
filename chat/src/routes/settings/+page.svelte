@@ -28,7 +28,7 @@
   import type { TranscriptionModelID } from '#lib/transcriptionStore.js';
   import { onMount } from 'svelte';
   import { inviteLink } from '#lib/inviteLink.js';
-  import { parseCredential } from '#lib/storedCredential.js';
+  import { trimmedText } from '#lib/storedText.js';
   import { showToast } from '#lib/toastStore.js';
 
   interface CredentialField {
@@ -175,7 +175,7 @@
       <button
         class="theme-option secret-save"
         type="submit"
-        disabled={parseCredential(field.input.value) === null}
+        disabled={trimmedText(field.input.value) === null}
       >
         {$t('settings.save')}
       </button>
@@ -297,8 +297,8 @@
         <button
           class="theme-option secret-save"
           type="submit"
-          disabled={parseCredential(invite.apiKey) === null &&
-            parseCredential(invite.searchToken) === null}
+          disabled={trimmedText(invite.apiKey) === null &&
+            trimmedText(invite.searchToken) === null}
         >
           {$t('settings.inviteCopy')}
         </button>

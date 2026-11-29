@@ -33,6 +33,7 @@
   let now = $state(0);
   let ticker: ReturnType<typeof setInterval> | undefined;
   let destroyed = false;
+  let attempts = 0;
 
   const seconds = $derived(
     phase.name === 'recording'
@@ -44,16 +45,18 @@
   );
 
   async function record() {
+    const attempt = ++attempts;
     phase = { name: 'starting' };
     let recording: VoiceRecording;
     try {
       recording = await startVoiceRecording();
     } catch (error) {
+      if (attempt !== attempts) return;
       phase = { name: 'idle' };
       if (!destroyed) onError(error);
       return;
     }
-    if (destroyed) {
+    if (destroyed || attempt !== attempts) {
       recording.stop();
       return;
     }
@@ -70,8 +73,14 @@
   }
 
   function toggle() {
-    if (phase.name === 'recording') phase.recording.stop();
-    else record();
+    if (phase.name === 'recording') {
+      phase.recording.stop();
+    } else if (phase.name === 'starting') {
+      attempts++;
+      phase = { name: 'idle' };
+    } else {
+      record();
+    }
   }
 
   onDestroy(() => {
@@ -90,9 +99,10 @@
     class:recording={phase.name === 'recording'}
     type="button"
     aria-label={phase.name === 'recording'
-      ? $t('chat.stopRecording')
+      ? `${$t('chat.stopRecording')} ${elapsed}`
       : undefined}
-    disabled={phase.name === 'starting' || (phase.name === 'idle' && disabled)}
+    aria-busy={phase.name === 'starting'}
+    disabled={phase.name === 'idle' && disabled}
     onclick={toggle}
   >
     {#if phase.name === 'recording'}

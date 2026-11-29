@@ -186,7 +186,7 @@ export const en = {
   'chat.stopRecording': 'Stop recording',
   'chat.stopRecordingFirst': 'Stop the recording first',
   'chat.recordingDiscarded': 'The voice recording was discarded.',
-  'chat.recordingFailed': 'The voice recording could not be transcribed.',
+  'chat.recordingFailed': '{name} could not be transcribed.',
   'chat.retryTranscription': 'Try again',
   'chat.discardRecording': 'Discard',
   'chat.cannotTakePhotosGenerating': 'Cannot take photos while generating',
@@ -230,8 +230,8 @@ export const en = {
   'error.noTranscriptionModel': 'No transcription model is available.',
   'error.uploadAudio': 'Failed to upload audio: {error}.',
   'error.recordVoice': 'Failed to record: {error}.',
-  'error.microphoneBlocked':
-    "The microphone is blocked. Allow it for this site in the browser's site settings, and for the browser in the device's privacy settings.",
+  'error.microphoneNotGranted':
+    "Microphone access was not granted. If it is blocked, allow it for this site in the browser's site settings and for the browser in the device's privacy settings.",
   'error.microphoneMissing': 'No microphone was found.',
   'error.uploadFile': 'Failed to upload file: {error}.',
   'error.unknown': 'Unknown error',

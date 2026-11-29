@@ -1,6 +1,7 @@
 import type { AttachedFile, AttachedImage } from './chatStore';
 import type { PrivatemodeClient } from './clientStore';
 import { translate } from './i18n';
+import { MAX_AUDIO_FILE_SIZE_BYTES } from './voiceRecording';
 
 export const SUPPORTED_IMAGE_TYPES = [
   'image/png',
@@ -56,8 +57,6 @@ export function fileInputAccept(
     ...(supportsVision ? SUPPORTED_IMAGE_TYPES : []),
   ].join(',');
 }
-
-export const MAX_AUDIO_FILE_SIZE_BYTES = 50 * 1024 * 1024;
 
 export function isSupportedImage(type: string): boolean {
   return SUPPORTED_IMAGE_TYPES.includes(type);

@@ -1,12 +1,12 @@
-import { derived, get, writable } from 'svelte/store';
+import { derived, get } from 'svelte/store';
 import { apiKey } from './authStore';
 import { McpSession } from './mcpClient';
-import { storedCredential } from './storedCredential';
+import { storedText } from './storedText';
 import { mcpArguments, type WebToolRequest } from './webTools';
 
 export const SEARCH_MCP_URL: string = import.meta.env.VITE_SEARCH_MCP_URL ?? '';
 
-const storedSearchToken = storedCredential('privatemode_search_token');
+const storedSearchToken = storedText('privatemode_search_token');
 
 export const searchToken = storedSearchToken.value;
 
@@ -14,41 +14,20 @@ export const saveSearchToken = storedSearchToken.save;
 
 export const removeSearchToken = storedSearchToken.remove;
 
-const WEB_ACCESS_IN_NEW_CHATS_KEY = 'privatemode_web_access_in_new_chats';
+const storedWebAccessInNewChats = storedText(
+  'privatemode_web_access_in_new_chats',
+);
 
-function createWebAccessInNewChatsStore() {
-  const store = writable<boolean>(
-    typeof localStorage !== 'undefined' &&
-      localStorage.getItem(WEB_ACCESS_IN_NEW_CHATS_KEY) === 'true',
-  );
-
-  if (typeof window !== 'undefined') {
-    window.addEventListener('storage', (event) => {
-      if (event.storageArea !== localStorage) return;
-      if (event.key !== null && event.key !== WEB_ACCESS_IN_NEW_CHATS_KEY) {
-        return;
-      }
-      store.set(event.newValue === 'true');
-    });
-  }
-
-  return {
-    subscribe: store.subscribe,
-    set(allowed: boolean) {
-      store.set(allowed);
-      try {
-        localStorage.setItem(WEB_ACCESS_IN_NEW_CHATS_KEY, String(allowed));
-      } catch (error) {
-        console.warn(
-          `${WEB_ACCESS_IN_NEW_CHATS_KEY} is kept for this page only:`,
-          error,
-        );
-      }
-    },
-  };
-}
-
-export const webAccessAllowedInNewChats = createWebAccessInNewChatsStore();
+export const webAccessAllowedInNewChats = {
+  subscribe: derived(
+    storedWebAccessInNewChats.value,
+    (value) => value === 'true',
+  ).subscribe,
+  set: (allowed: boolean) =>
+    allowed
+      ? storedWebAccessInNewChats.save('true')
+      : storedWebAccessInNewChats.remove(),
+};
 
 export const webSearchAvailable = derived(
   [searchToken, apiKey],

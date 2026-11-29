@@ -2,7 +2,7 @@ import { goto } from '$app/navigation';
 import { resolve } from '$app/paths';
 import type { AuthCredential } from 'privatemode-ai';
 import { derived, get } from 'svelte/store';
-import { storedCredential } from './storedCredential';
+import { storedText } from './storedText';
 
 export interface Authentication {
   identity: string;
@@ -25,7 +25,7 @@ export function sdkCredential(key: string | null): AuthCredential {
   return key === null ? ANONYMOUS_CREDENTIAL : { type: 'apiKey', value: key };
 }
 
-const storedApiKey = storedCredential('privatemode_api_key');
+const storedApiKey = storedText('privatemode_api_key');
 
 export const apiKey = storedApiKey.value;
 
