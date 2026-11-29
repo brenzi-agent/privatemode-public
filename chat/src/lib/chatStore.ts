@@ -470,7 +470,7 @@ function createChatStore() {
 
     setAlwaysAllowWebAccess: approvals.setAlwaysAllowed,
 
-    decideToolStep: approvals.choose,
+    chooseToolStep: approvals.choose,
 
     stop: (chatId: string) => {
       runningAnswers.get(chatId)?.abort();
@@ -506,6 +506,7 @@ function createChatStore() {
     },
 
     deleteChat: (chatId: string) => {
+      runningAnswers.get(chatId)?.abort();
       const chats = get({ subscribe });
       const chat = chats.find((c) => c.id === chatId);
       if (chat) {
@@ -721,8 +722,6 @@ function createChatStore() {
         );
       };
 
-      let stepsAdded = false;
-
       try {
         const chat = get({ subscribe }).find((c) => c.id === chatId);
         if (!chat) throw new Error(translate('error.chatNotFound'));
@@ -778,17 +777,15 @@ function createChatStore() {
           stream: (body, streamSignal) =>
             client.chat.completions.create(body, { signal: streamSignal }),
           tools: webTools,
-          onText: (content, reasoning, flush) => {
+          onText: (content, reasoning) => {
             const t = Date.now();
-            if (flush || t - lastUpdate >= UPDATE_THROTTLE_MS) {
+            if (t - lastUpdate >= UPDATE_THROTTLE_MS) {
               writeMessage(content, reasoning);
               lastUpdate = t;
             }
           },
-          onSteps: (steps) => {
-            stepsAdded = true;
-            setToolSteps(steps);
-          },
+          onRoundEnd: writeMessage,
+          onSteps: setToolSteps,
           signal,
         });
 
@@ -832,13 +829,6 @@ function createChatStore() {
       } finally {
         options.signal.removeEventListener('abort', stopWithCaller);
         if (runningAnswers.get(chatId) === answer) runningAnswers.delete(chatId);
-        if (stepsAdded) {
-          updateAssistantMessage((m) =>
-            m.role === 'user' || !m.toolSteps
-              ? m
-              : { ...m, toolSteps: settleToolSteps(m.toolSteps) },
-          );
-        }
         update((chats) =>
           chats.map((c) =>
             c.id === chatId ? { ...c, isStreaming: false } : c,
@@ -848,6 +838,7 @@ function createChatStore() {
     },
 
     clear: () => {
+      for (const answer of runningAnswers.values()) answer.abort();
       const chats = get({ subscribe });
       const imageIds = chats.flatMap((chat) =>
         chat.messages.flatMap(

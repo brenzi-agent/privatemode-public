@@ -2,7 +2,6 @@ import { expect, test } from '@playwright/test';
 import type OpenAI from 'openai';
 import {
   runChatRounds,
-  settleToolSteps,
   type ChatRequest,
   type ToolDecision,
   type ToolStep,
@@ -20,6 +19,19 @@ async function* replay(
       choices: [{ index: 0, delta, finish_reason: null }],
     } as unknown as OpenAI.ChatCompletionChunk;
   }
+}
+
+function searchCalls(...queries: string[]): Delta {
+  return {
+    tool_calls: queries.map((query, index) => ({
+      index,
+      id: `call-${query}`,
+      function: {
+        name: 'searxng_web_search',
+        arguments: JSON.stringify({ query }),
+      },
+    })),
+  };
 }
 
 function searchCall(id: string, query: string): Delta {
@@ -79,6 +91,7 @@ function harness(rounds: Delta[][]): Harness {
           },
         },
         onText: () => {},
+        onRoundEnd: () => {},
         onSteps: (steps) => {
           state.steps = steps;
         },
@@ -137,15 +150,37 @@ test('chat rounds answer without tools after a skipped call', async () => {
 
 test('chat rounds ask for the decision of every call', async () => {
   const chat = harness([
-    [searchCall('call-1', 'first')],
-    [searchCall('call-2', 'second')],
+    [searchCalls('first', 'second')],
+    [searchCall('call-3', 'third')],
     [{ content: 'Answer' }],
   ]);
 
   await chat.start(async () => 'approve');
 
-  expect(chat.decisions).toBe(2);
-  expect(chat.runs).toEqual(['first', 'second']);
+  expect(chat.decisions).toBe(3);
+  expect(chat.runs).toEqual(['first', 'second', 'third']);
+});
+
+test('chat rounds run no further call of a round after a skipped call', async () => {
+  const chat = harness([
+    [searchCalls('first', 'second')],
+    [{ content: 'Answer without search' }],
+  ]);
+
+  await chat.start(async () => 'skip');
+
+  expect(chat.decisions).toBe(1);
+  expect(chat.runs).toEqual([]);
+  expect(chat.steps.map((step) => step.status)).toEqual(['declined']);
+  expect(
+    chat.bodies[1].messages
+      .filter(
+        (message): message is OpenAI.ChatCompletionToolMessageParam =>
+          message.role === 'tool',
+      )
+      .map((message) => message.tool_call_id),
+  ).toEqual(['call-first', 'call-second']);
+  expect(chat.bodies[1].tool_choice).toBe('none');
 });
 
 test('chat rounds run nothing when the answer is stopped during approval', async () => {
@@ -166,9 +201,7 @@ test('chat rounds run nothing when the answer is stopped during approval', async
 
   await expect(answer).rejects.toThrow('Aborted');
   expect(chat.runs).toEqual([]);
-  expect(settleToolSteps(chat.steps).map((step) => step.status)).toEqual([
-    'declined',
-  ]);
+  expect(chat.steps.map((step) => step.status)).toEqual(['declined']);
 });
 
 test('web tool calls reject hidden characters and normalize addresses', () => {
@@ -214,6 +247,12 @@ test('web tool calls reject hidden characters and normalize addresses', () => {
   });
   expect(
     parseWebToolCall('searxng_web_search', '{"query":"x","time_range":"ever"}'),
+  ).toEqual({ invalid: 'time_range must be one of day, week, month, year' });
+  expect(
+    parseWebToolCall(
+      'searxng_web_search',
+      '{"query":"x","time_range":null,"language":null}',
+    ),
   ).toEqual({ request: { tool: 'searxng_web_search', query: 'x' } });
   expect(
     parseWebToolCall('web_url_read', '{"url":"https://exämple.org/a b"}'),

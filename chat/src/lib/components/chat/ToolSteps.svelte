@@ -32,7 +32,6 @@
     <li
       class="tool-step"
       data-status={step.status}
-      role={step.status === 'pending' ? 'status' : undefined}
     >
       {#if step.request.tool === 'searxng_web_search'}
         <div class="tool-step-header">
@@ -41,9 +40,17 @@
             aria-hidden="true"
           />
           <span class="tool-step-kind">{$t('webSearch.search')}</span>
-          <span class="tool-step-status">{$t(STATUS_LABELS[step.status])}</span>
+          <span
+            class="tool-step-status"
+            role="status">{$t(STATUS_LABELS[step.status])}</span
+          >
         </div>
-        <p class="tool-step-target">{step.request.query}</p>
+        <p
+          class="tool-step-target"
+          id="tool-step-{step.id}"
+        >
+          {step.request.query}
+        </p>
         {#if step.request.timeRange}
           <p class="tool-step-detail">
             {$t('webSearch.timeRange', {
@@ -63,31 +70,43 @@
             aria-hidden="true"
           />
           <span class="tool-step-kind">{$t('webSearch.read')}</span>
-          <span class="tool-step-status">{$t(STATUS_LABELS[step.status])}</span>
+          <span
+            class="tool-step-status"
+            role="status">{$t(STATUS_LABELS[step.status])}</span
+          >
         </div>
-        <p class="tool-step-target">{step.request.url}</p>
+        <p
+          class="tool-step-target"
+          id="tool-step-{step.id}"
+        >
+          {step.request.url}
+        </p>
       {/if}
       {#if step.status === 'failed'}
         <p class="tool-step-detail">{step.error}</p>
       {/if}
       {#if step.status === 'pending'}
-        <div class="tool-step-actions">
+        <div
+          class="tool-step-actions"
+          role="group"
+          aria-labelledby="tool-step-{step.id}"
+        >
           <button
             type="button"
             class="approve"
-            onclick={() => chatStore.decideToolStep(step.id, 'approve')}
+            onclick={() => chatStore.chooseToolStep(step.id, 'approve')}
           >
             {$t('webSearch.approve')}
           </button>
           <button
             type="button"
-            onclick={() => chatStore.decideToolStep(step.id, 'approveAll')}
+            onclick={() => chatStore.chooseToolStep(step.id, 'approveAll')}
           >
             {$t('webSearch.approveAll')}
           </button>
           <button
             type="button"
-            onclick={() => chatStore.decideToolStep(step.id, 'skip')}
+            onclick={() => chatStore.chooseToolStep(step.id, 'skip')}
           >
             {$t('webSearch.skip')}
           </button>

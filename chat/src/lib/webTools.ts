@@ -61,7 +61,7 @@ export type ParsedWebToolCall =
   | { invalid: string };
 
 const HIDDEN_CHARACTERS =
-  /[\p{C}\p{Default_Ignorable_Code_Point}\p{Zl}\p{Zp}⠀]|\p{M}{4,}/u;
+  /[\p{C}\p{Default_Ignorable_Code_Point}\p{Zl}\p{Zp}\u{2800}]|\p{M}{4,}/u;
 
 function visibleText(
   value: unknown,
@@ -108,9 +108,16 @@ export function parseWebToolCall(
     const query = visibleText(fields.query, 'query');
     if ('invalid' in query) return query;
     const request: WebToolRequest = { tool: name, query: query.text };
-    if (isTimeRange(fields.time_range)) request.timeRange = fields.time_range;
-    if (fields.language !== undefined) {
-      const language = visibleText(fields.language, 'language');
+    const timeRange = fields.time_range ?? undefined;
+    if (timeRange !== undefined) {
+      if (!isTimeRange(timeRange)) {
+        return { invalid: `time_range must be one of ${TIME_RANGES.join(', ')}` };
+      }
+      request.timeRange = timeRange;
+    }
+    const languageField = fields.language ?? undefined;
+    if (languageField !== undefined) {
+      const language = visibleText(languageField, 'language');
       if ('invalid' in language) return language;
       request.language = language.text;
     }

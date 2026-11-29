@@ -40,7 +40,8 @@ export interface ChatRoundsOptions {
     signal: AbortSignal,
   ) => Promise<AsyncIterable<OpenAI.ChatCompletionChunk>>;
   tools?: WebTools;
-  onText: (content: string, reasoning: string, flush: boolean) => void;
+  onText: (content: string, reasoning: string) => void;
+  onRoundEnd: (content: string, reasoning: string) => void;
   onSteps: (steps: ToolStep[]) => void;
   signal: AbortSignal;
 }
@@ -77,7 +78,8 @@ export function settleToolSteps(steps: ToolStep[]): ToolStep[] {
 export async function runChatRounds(
   options: ChatRoundsOptions,
 ): Promise<ChatRoundsResult> {
-  const { request, stream, tools, onText, onSteps, signal } = options;
+  const { request, stream, tools, onText, onRoundEnd, onSteps, signal } =
+    options;
   const messages = [...options.messages];
   let content = '';
   let reasoning = '';
@@ -122,76 +124,81 @@ export async function runChatRounds(
     }
   };
 
-  for (let round = 0; ; round++) {
-    const offerTools = toolsAllowed && round < MAX_TOOL_ROUNDS;
-    const body: ChatRequest = { ...request, messages, stream: true };
-    if (tools) {
-      body.tools = tools.definitions;
-      if (!offerTools) body.tool_choice = 'none';
-    }
+  try {
+    for (let round = 0; ; round++) {
+      const offerTools = toolsAllowed && round < MAX_TOOL_ROUNDS;
+      const body: ChatRequest = { ...request, messages, stream: true };
+      if (tools) {
+        body.tools = tools.definitions;
+        if (!offerTools) body.tool_choice = 'none';
+      }
 
-    const startedAt = Date.now();
-    const calls: { id: string; name: string; arguments: string }[] = [];
-    let roundContent = '';
-    let roundReasoning = '';
-    for await (const chunk of await stream(body, signal)) {
-      const delta = chunk.choices[0]?.delta as ChatDelta | undefined;
-      if (delta?.reasoning) {
-        reasoning += delta.reasoning;
-        roundReasoning += delta.reasoning;
-      }
-      if (delta?.content) {
-        content += delta.content;
-        roundContent += delta.content;
-      }
-      for (const part of delta?.tool_calls ?? []) {
-        const call = (calls[part.index] ??= {
-          id: '',
-          name: '',
-          arguments: '',
-        });
-        if (part.id) call.id = part.id;
-        if (part.function?.name) call.name = part.function.name;
-        if (part.function?.arguments) {
-          call.arguments += part.function.arguments;
+      const startedAt = Date.now();
+      const calls: { id: string; name: string; arguments: string }[] = [];
+      let roundContent = '';
+      let roundReasoning = '';
+      for await (const chunk of await stream(body, signal)) {
+        const delta = chunk.choices[0]?.delta as ChatDelta | undefined;
+        if (delta?.reasoning) {
+          reasoning += delta.reasoning;
+          roundReasoning += delta.reasoning;
+        }
+        if (delta?.content) {
+          content += delta.content;
+          roundContent += delta.content;
+        }
+        for (const part of delta?.tool_calls ?? []) {
+          const call = (calls[part.index] ??= {
+            id: '',
+            name: '',
+            arguments: '',
+          });
+          if (part.id) call.id = part.id;
+          if (part.function?.name) call.name = part.function.name;
+          if (part.function?.arguments) {
+            call.arguments += part.function.arguments;
+          }
+        }
+        if (delta?.content || delta?.reasoning) {
+          onText(content, reasoning);
         }
       }
-      if (delta?.content || delta?.reasoning) {
-        onText(content, reasoning, false);
+      generationMs += Date.now() - startedAt;
+      onRoundEnd(content, reasoning);
+
+      const toolCalls = calls
+        .filter((call) => call !== undefined)
+        .map((call) => ({
+          id: call.id || crypto.randomUUID(),
+          type: 'function' as const,
+          function: { name: call.name, arguments: call.arguments },
+        }));
+      if (!tools || !offerTools || toolCalls.length === 0) break;
+
+      const toolCallMessage: ToolCallMessage = {
+        role: 'assistant',
+        content: roundContent === '' ? null : roundContent,
+        tool_calls: toolCalls,
+      };
+      if (roundReasoning !== '') toolCallMessage.reasoning = roundReasoning;
+      messages.push(toolCallMessage);
+      for (const call of toolCalls) {
+        messages.push({
+          role: 'tool',
+          tool_call_id: call.id,
+          content: await callTool(
+            tools,
+            call.function.name,
+            call.function.arguments,
+          ),
+        });
       }
+      if (roundContent !== '') content += '\n\n';
+      if (roundReasoning !== '') reasoning += '\n\n';
     }
-    generationMs += Date.now() - startedAt;
-    onText(content, reasoning, true);
-
-    const toolCalls = calls
-      .filter((call) => call !== undefined)
-      .map((call) => ({
-        id: call.id || crypto.randomUUID(),
-        type: 'function' as const,
-        function: { name: call.name, arguments: call.arguments },
-      }));
-    if (!tools || !offerTools || toolCalls.length === 0) break;
-
-    const toolCallMessage: ToolCallMessage = {
-      role: 'assistant',
-      content: roundContent === '' ? null : roundContent,
-      tool_calls: toolCalls,
-    };
-    if (roundReasoning !== '') toolCallMessage.reasoning = roundReasoning;
-    messages.push(toolCallMessage);
-    for (const call of toolCalls) {
-      messages.push({
-        role: 'tool',
-        tool_call_id: call.id,
-        content: await callTool(
-          tools,
-          call.function.name,
-          call.function.arguments,
-        ),
-      });
-    }
-    if (roundContent !== '') content += '\n\n';
-    if (roundReasoning !== '') reasoning += '\n\n';
+  } catch (error) {
+    if (steps.length > 0) onSteps(settleToolSteps(steps));
+    throw error;
   }
 
   return {
