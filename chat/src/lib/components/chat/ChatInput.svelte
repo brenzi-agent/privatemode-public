@@ -1,10 +1,9 @@
 <script lang="ts">
   import {
-    Image,
+    Camera,
     Paperclip,
     Square,
     ArrowUp,
-    Mic,
     LockKeyhole,
     Info,
   } from 'lucide-svelte';
@@ -19,6 +18,7 @@
   import ChatErrorBanner from './ChatErrorBanner.svelte';
   import TokenIndicator from './TokenIndicator.svelte';
   import ThinkingToggle from './ThinkingToggle.svelte';
+  import RecordButton from './RecordButton.svelte';
   import WebSearchToggle from './WebSearchToggle.svelte';
   import {
     webAccessAllowedInNewChats,
@@ -42,6 +42,9 @@
     transcriptionModel,
   } from '#lib/transcriptionStore.js';
   import {
+    SUPPORTED_AUDIO_EXTENSIONS,
+    SUPPORTED_AUDIO_TYPES,
+    SUPPORTED_IMAGE_TYPES,
     classifyFiles,
     extractDocumentText,
     readImageAsAttached,
@@ -63,6 +66,25 @@
   const EXTENDED_THINKING_KEY = 'privatemode_extended_thinking';
   const THINKING_ENABLED_KEY = 'privatemode_thinking_enabled';
   const THINKING_ENABLED_KEY_PREFIX = 'privatemode_thinking_enabled_';
+  const DOCUMENT_EXTENSIONS = [
+    '.md',
+    '.html',
+    '.htm',
+    '.csv',
+    '.txt',
+    '.text',
+    '.pdf',
+    '.doc',
+    '.docx',
+    '.ppt',
+    '.pptx',
+    '.xls',
+    '.xlsx',
+    '.odt',
+    '.ods',
+    '.odp',
+    '.rtf',
+  ];
 
   let textarea: HTMLTextAreaElement;
   let selectedModel = '';
@@ -73,7 +95,7 @@
   let abortController: AbortController | null = null;
   let fileInput: HTMLInputElement;
   let imageInput: HTMLInputElement;
-  let audioInput: HTMLInputElement;
+  let canTakePhotos = false;
   let isUploadingDocuments = false;
   let isUploadingAudio = false;
   let attachedFiles: AttachedFile[] = [];
@@ -85,6 +107,7 @@
 
   onMount(() => {
     mounted = true;
+    canTakePhotos = window.matchMedia('(pointer: coarse)').matches;
     const handleBeforeUnload = () => {
       abortController?.abort();
     };
@@ -227,14 +250,14 @@
         ? $t('chat.cannotAttachDocumentsGenerating')
         : !supportsFileUploads
           ? $t('chat.noDocumentUploadSupport')
-          : $t('chat.attachDocuments');
+          : $t('chat.attachFiles');
   $: imageButtonTitle = $isLimitedMode
     ? $t('chat.signInUploads')
     : answerRunning
       ? $t('chat.cannotAttachImagesGenerating')
       : !supportsVision
         ? $t('chat.noImageSupport')
-        : $t('chat.attachImages');
+        : $t('chat.takePhoto');
   $: audioButtonTitle = $isLimitedMode
     ? $t('chat.signInUploads')
     : isUploadingAudio
@@ -247,7 +270,13 @@
             ? $modelsLoaded
               ? $t('chat.noTranscriptionModel')
               : $t('chat.transcriptionModelsLoading')
-            : $t('chat.attachAudio');
+            : $t('chat.recordVoice');
+  $: fileAccept = [
+    ...DOCUMENT_EXTENSIONS,
+    ...SUPPORTED_AUDIO_EXTENSIONS,
+    ...SUPPORTED_AUDIO_TYPES,
+    ...(supportsVision ? SUPPORTED_IMAGE_TYPES : []),
+  ].join(',');
 
   function autoResize() {
     if (textarea) {
@@ -476,18 +505,7 @@
     const files = target.files;
     if (!files || files.length === 0) return;
     try {
-      await uploadDocumentFiles(Array.from(files));
-    } finally {
-      target.value = '';
-    }
-  }
-
-  async function handleAudioSelect(event: Event) {
-    const target = event.target as HTMLInputElement;
-    const files = target.files;
-    if (!files || files.length === 0) return;
-    try {
-      await uploadAudioFiles(Array.from(files));
+      await attachFiles(Array.from(files));
     } finally {
       target.value = '';
     }
@@ -536,7 +554,7 @@
     }
   }
 
-  async function handleDroppedFiles(files: globalThis.File[]) {
+  async function attachFiles(files: globalThis.File[]) {
     if (answerRunning || isUploading) return;
     if (files.length === 0) return;
     if ($isLimitedMode) {
@@ -566,7 +584,7 @@
   enabled={(supportsFileUploads || supportsVision) &&
     !answerRunning &&
     !isUploading}
-  onDrop={handleDroppedFiles}
+  onDrop={attachFiles}
 />
 
 {#if chatDisabled}
@@ -635,27 +653,21 @@
       <input
         type="file"
         multiple
-        accept=".md,.html,.htm,.csv,.txt,.text,.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.odt,.ods,.odp,.rtf"
+        accept={fileAccept}
         bind:this={fileInput}
         onchange={handleFileSelect}
         style="display: none;"
       />
-      <input
-        type="file"
-        multiple
-        accept="image/png,image/jpeg,image/gif,image/webp,image/avif"
-        bind:this={imageInput}
-        onchange={handleImageSelect}
-        style="display: none;"
-      />
-      <input
-        type="file"
-        multiple
-        accept="audio/*"
-        bind:this={audioInput}
-        onchange={handleAudioSelect}
-        style="display: none;"
-      />
+      {#if canTakePhotos}
+        <input
+          type="file"
+          accept={SUPPORTED_IMAGE_TYPES.join(',')}
+          capture="environment"
+          bind:this={imageInput}
+          onchange={handleImageSelect}
+          style="display: none;"
+        />
+      {/if}
       <div class="left-buttons">
         {#if $isLimitedMode}
           <Tooltip text={$t('chat.signInUploads')}>
@@ -676,38 +688,36 @@
             <button
               class="attach-button"
               type="button"
-              disabled={answerRunning ||
-                isUploadingDocuments ||
-                !supportsFileUploads}
+              disabled={answerRunning || isUploading || !supportsFileUploads}
               onclick={() => fileInput?.click()}
             >
               <Paperclip size={18} />
               <span class="attach-label"
-                >{isUploadingDocuments
+                >{isUploading
                   ? $t('chat.uploading')
-                  : $t('chat.attachDocuments')}</span
+                  : $t('chat.attachFiles')}</span
               >
             </button>
           </Tooltip>
-          <Tooltip text={audioButtonTitle}>
-            <button
-              class="attach-button"
-              type="button"
-              disabled={answerRunning ||
-                isUploadingAudio ||
-                !supportsFileUploads ||
-                !selectedTranscriptionModel}
-              onclick={() => audioInput?.click()}
-            >
-              <Mic size={18} />
-              <span class="attach-label"
-                >{isUploadingAudio
-                  ? $t('chat.uploading')
-                  : $t('chat.attachAudio')}</span
-              >
-            </button>
-          </Tooltip>
-          {#if supportsVision}
+          <RecordButton
+            tooltip={audioButtonTitle}
+            busy={isUploadingAudio}
+            disabled={answerRunning ||
+              isUploadingAudio ||
+              !supportsFileUploads ||
+              !selectedTranscriptionModel}
+            onRecorded={(file) => uploadAudioFiles([file])}
+            onError={(error) =>
+              showErrorToast(
+                $t('error.recordVoice', {
+                  error:
+                    error instanceof Error
+                      ? error.message
+                      : $t('error.unknown'),
+                }),
+              )}
+          />
+          {#if supportsVision && canTakePhotos}
             <Tooltip text={imageButtonTitle}>
               <button
                 class="attach-button"
@@ -715,8 +725,8 @@
                 disabled={answerRunning}
                 onclick={() => imageInput?.click()}
               >
-                <Image size={18} />
-                <span class="attach-label">{$t('chat.attachImages')}</span>
+                <Camera size={18} />
+                <span class="attach-label">{$t('chat.takePhoto')}</span>
               </button>
             </Tooltip>
           {/if}

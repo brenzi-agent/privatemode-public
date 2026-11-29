@@ -61,7 +61,7 @@ export const de: Record<TranslationKey, string> = {
   'settings.languageGerman': 'Deutsch',
   'settings.audioTranscription': 'Audiotranskription',
   'settings.audioDescription':
-    'Wähle das Speech-to-Text-Modell für Audio-Uploads',
+    'Wähle das Speech-to-Text-Modell für Sprachaufnahmen und Audio-Uploads',
   'settings.transcriptionLoading': 'Transkriptionsmodelle werden noch geladen.',
   'settings.transcriptionLoadFailed':
     'Transkriptionsmodelle konnten nicht geladen werden: {error}',
@@ -197,11 +197,12 @@ export const de: Record<TranslationKey, string> = {
     'Während der Antworterstellung können keine Dokumente angehängt werden',
   'chat.noDocumentUploadSupport':
     'Das ausgewählte Modell unterstützt keine Dokument-Uploads',
-  'chat.attachDocuments': 'Dokumente anhängen',
+  'chat.recordVoice': 'Sprache aufnehmen',
+  'chat.stopRecording': 'Aufnahme beenden',
   'chat.cannotAttachImagesGenerating':
     'Während der Antworterstellung können keine Bilder angehängt werden',
   'chat.noImageSupport': 'Das ausgewählte Modell unterstützt keine Bilder',
-  'chat.attachImages': 'Bilder anhängen',
+  'chat.takePhoto': 'Foto aufnehmen',
   'chat.uploadingAudio': 'Audio wird hochgeladen ...',
   'chat.cannotAttachAudioGenerating':
     'Während der Antworterstellung kann kein Audio angehängt werden',
@@ -210,7 +211,6 @@ export const de: Record<TranslationKey, string> = {
   'chat.noTranscriptionModel': 'Kein Transkriptionsmodell ist verfügbar',
   'chat.transcriptionModelsLoading':
     'Transkriptionsmodelle werden noch geladen',
-  'chat.attachAudio': 'Audio anhängen',
   'chat.stopGenerating': 'Antworterstellung stoppen',
   'chat.tokenLimit': 'Die Nachricht würde das Token-Limit überschreiten',
   'chat.sendMessage': 'Nachricht senden',
@@ -247,6 +247,7 @@ export const de: Record<TranslationKey, string> = {
     'Transkriptionsmodelle werden noch geladen. Bitte versuche es gleich erneut.',
   'error.noTranscriptionModel': 'Kein Transkriptionsmodell ist verfügbar.',
   'error.uploadAudio': 'Audio konnte nicht hochgeladen werden: {error}.',
+  'error.recordVoice': 'Aufnahme fehlgeschlagen: {error}.',
   'error.uploadFile': 'Datei konnte nicht hochgeladen werden: {error}.',
   'error.unknown': 'Unbekannter Fehler',
   'error.chatNotFound': 'Chat nicht gefunden',
