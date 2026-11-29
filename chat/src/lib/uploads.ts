@@ -10,20 +10,8 @@ export const SUPPORTED_IMAGE_TYPES = [
   'image/avif',
 ];
 
-export const SUPPORTED_AUDIO_TYPES = [
-  'audio/aac',
-  'audio/flac',
-  'audio/m4a',
-  'audio/mp3',
-  'audio/mpeg',
-  'audio/mp4',
-  'audio/ogg',
-  'audio/wav',
-  'audio/webm',
-  'audio/x-m4a',
-];
-
 export const SUPPORTED_AUDIO_EXTENSIONS = [
+  '.3gp',
   '.aac',
   '.flac',
   '.m4a',
@@ -33,9 +21,42 @@ export const SUPPORTED_AUDIO_EXTENSIONS = [
   '.mpga',
   '.oga',
   '.ogg',
+  '.opus',
   '.wav',
   '.webm',
 ];
+
+const DOCUMENT_EXTENSIONS = [
+  '.md',
+  '.html',
+  '.htm',
+  '.csv',
+  '.txt',
+  '.text',
+  '.pdf',
+  '.doc',
+  '.docx',
+  '.ppt',
+  '.pptx',
+  '.xls',
+  '.xlsx',
+  '.odt',
+  '.ods',
+  '.odp',
+  '.rtf',
+];
+
+export function attachableTypes(
+  supportsFileUploads: boolean,
+  supportsVision: boolean,
+): string {
+  return [
+    ...(supportsFileUploads
+      ? [...DOCUMENT_EXTENSIONS, 'audio/*', ...SUPPORTED_AUDIO_EXTENSIONS]
+      : []),
+    ...(supportsVision ? SUPPORTED_IMAGE_TYPES : []),
+  ].join(',');
+}
 
 export const MAX_AUDIO_FILE_SIZE_BYTES = 50 * 1024 * 1024;
 
@@ -46,7 +67,7 @@ export function isSupportedImage(type: string): boolean {
 export function isSupportedAudio(file: globalThis.File): boolean {
   const normalizedName = file.name.toLowerCase();
   return (
-    SUPPORTED_AUDIO_TYPES.includes(file.type) ||
+    file.type.startsWith('audio/') ||
     SUPPORTED_AUDIO_EXTENSIONS.some((ext) => normalizedName.endsWith(ext))
   );
 }

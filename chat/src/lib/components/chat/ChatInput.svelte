@@ -42,9 +42,8 @@
     transcriptionModel,
   } from '#lib/transcriptionStore.js';
   import {
-    SUPPORTED_AUDIO_EXTENSIONS,
-    SUPPORTED_AUDIO_TYPES,
     SUPPORTED_IMAGE_TYPES,
+    attachableTypes,
     classifyFiles,
     extractDocumentText,
     readImageAsAttached,
@@ -66,25 +65,6 @@
   const EXTENDED_THINKING_KEY = 'privatemode_extended_thinking';
   const THINKING_ENABLED_KEY = 'privatemode_thinking_enabled';
   const THINKING_ENABLED_KEY_PREFIX = 'privatemode_thinking_enabled_';
-  const DOCUMENT_EXTENSIONS = [
-    '.md',
-    '.html',
-    '.htm',
-    '.csv',
-    '.txt',
-    '.text',
-    '.pdf',
-    '.doc',
-    '.docx',
-    '.ppt',
-    '.pptx',
-    '.xls',
-    '.xlsx',
-    '.odt',
-    '.ods',
-    '.odp',
-    '.rtf',
-  ];
 
   let textarea: HTMLTextAreaElement;
   let selectedModel = '';
@@ -96,8 +76,9 @@
   let fileInput: HTMLInputElement;
   let imageInput: HTMLInputElement;
   let canTakePhotos = false;
+  let canRecordVoice = false;
   let isUploadingDocuments = false;
-  let isUploadingAudio = false;
+  let audioUploads = 0;
   let attachedFiles: AttachedFile[] = [];
   let attachedImages: AttachedImage[] = [];
   let previewImage: AttachedImage | null = null;
@@ -108,6 +89,9 @@
   onMount(() => {
     mounted = true;
     canTakePhotos = window.matchMedia('(pointer: coarse)').matches;
+    canRecordVoice =
+      typeof MediaRecorder !== 'undefined' &&
+      navigator.mediaDevices !== undefined;
     const handleBeforeUnload = () => {
       abortController?.abort();
     };
@@ -231,6 +215,7 @@
     : supportsThinkingToggle
       ? activeThinkingEnabled
       : false;
+  $: isUploadingAudio = audioUploads > 0;
   $: isUploading = isUploadingDocuments || isUploadingAudio;
   $: availableTranscriptionModels =
     getAvailableTranscriptionModels($modelsStore);
@@ -246,15 +231,17 @@
     ? $t('chat.signInUploads')
     : isUploadingDocuments
       ? $t('chat.uploadingDocuments')
-      : answerRunning
-        ? $t('chat.cannotAttachDocumentsGenerating')
-        : !supportsFileUploads
-          ? $t('chat.noDocumentUploadSupport')
-          : $t('chat.attachFiles');
+      : isUploadingAudio
+        ? $t('chat.uploadingAudio')
+        : answerRunning
+          ? $t('chat.cannotAttachFilesGenerating')
+          : !supportsFileUploads && !supportsVision
+            ? $t('chat.noFileUploadSupport')
+            : $t('chat.attachFiles');
   $: imageButtonTitle = $isLimitedMode
     ? $t('chat.signInUploads')
     : answerRunning
-      ? $t('chat.cannotAttachImagesGenerating')
+      ? $t('chat.cannotTakePhotosGenerating')
       : !supportsVision
         ? $t('chat.noImageSupport')
         : $t('chat.takePhoto');
@@ -263,20 +250,15 @@
     : isUploadingAudio
       ? $t('chat.uploadingAudio')
       : answerRunning
-        ? $t('chat.cannotAttachAudioGenerating')
+        ? $t('chat.cannotRecordGenerating')
         : !supportsFileUploads
-          ? $t('chat.noAudioUploadSupport')
+          ? $t('chat.noAudioSupport')
           : !selectedTranscriptionModel
             ? $modelsLoaded
               ? $t('chat.noTranscriptionModel')
               : $t('chat.transcriptionModelsLoading')
             : $t('chat.recordVoice');
-  $: fileAccept = [
-    ...DOCUMENT_EXTENSIONS,
-    ...SUPPORTED_AUDIO_EXTENSIONS,
-    ...SUPPORTED_AUDIO_TYPES,
-    ...(supportsVision ? SUPPORTED_IMAGE_TYPES : []),
-  ].join(',');
+  $: fileAccept = attachableTypes(supportsFileUploads, supportsVision);
 
   function autoResize() {
     if (textarea) {
@@ -423,7 +405,7 @@
       );
       return;
     }
-    isUploadingAudio = true;
+    audioUploads++;
     try {
       for (const f of files) {
         const attached = await transcribeAudio(client, f, model);
@@ -438,7 +420,7 @@
         error,
       );
     } finally {
-      isUploadingAudio = false;
+      audioUploads--;
     }
   }
 
@@ -480,24 +462,7 @@
     }
     if (files.length === 0) return;
     event.preventDefault();
-    if ($isLimitedMode) {
-      showToast($t('chat.signInUploads'));
-      return;
-    }
-
-    const { images, audio, documents, unsupportedImages } = classifyFiles(
-      files,
-      supportsVision,
-    );
-
-    if (unsupportedImages.length > 0) {
-      showErrorToast($t('error.unsupportedImages'));
-    }
-    for (const f of images) readImageFile(f);
-    if (supportsFileUploads) {
-      await uploadAudioFiles(audio);
-      await uploadDocumentFiles(documents);
-    }
+    await addAttachments(files);
   }
 
   async function handleFileSelect(event: Event) {
@@ -505,7 +470,7 @@
     const files = target.files;
     if (!files || files.length === 0) return;
     try {
-      await attachFiles(Array.from(files));
+      await addAttachments(Array.from(files));
     } finally {
       target.value = '';
     }
@@ -554,7 +519,7 @@
     }
   }
 
-  async function attachFiles(files: globalThis.File[]) {
+  async function addAttachments(files: globalThis.File[]) {
     if (answerRunning || isUploading) return;
     if (files.length === 0) return;
     if ($isLimitedMode) {
@@ -584,7 +549,7 @@
   enabled={(supportsFileUploads || supportsVision) &&
     !answerRunning &&
     !isUploading}
-  onDrop={attachFiles}
+  onDrop={addAttachments}
 />
 
 {#if chatDisabled}
@@ -688,7 +653,9 @@
             <button
               class="attach-button"
               type="button"
-              disabled={answerRunning || isUploading || !supportsFileUploads}
+              disabled={answerRunning ||
+                isUploading ||
+                !(supportsFileUploads || supportsVision)}
               onclick={() => fileInput?.click()}
             >
               <Paperclip size={18} />
@@ -699,24 +666,25 @@
               >
             </button>
           </Tooltip>
-          <RecordButton
-            tooltip={audioButtonTitle}
-            busy={isUploadingAudio}
-            disabled={answerRunning ||
-              isUploadingAudio ||
-              !supportsFileUploads ||
-              !selectedTranscriptionModel}
-            onRecorded={(file) => uploadAudioFiles([file])}
-            onError={(error) =>
-              showErrorToast(
-                $t('error.recordVoice', {
-                  error:
-                    error instanceof Error
-                      ? error.message
-                      : $t('error.unknown'),
-                }),
-              )}
-          />
+          {#if canRecordVoice}
+            <RecordButton
+              tooltip={audioButtonTitle}
+              disabled={answerRunning ||
+                isUploadingAudio ||
+                !supportsFileUploads ||
+                !selectedTranscriptionModel}
+              onRecorded={(file) => uploadAudioFiles([file])}
+              onError={(error) =>
+                showErrorToast(
+                  $t('error.recordVoice', {
+                    error:
+                      error instanceof Error
+                        ? error.message
+                        : $t('error.unknown'),
+                  }),
+                )}
+            />
+          {/if}
           {#if supportsVision && canTakePhotos}
             <Tooltip text={imageButtonTitle}>
               <button

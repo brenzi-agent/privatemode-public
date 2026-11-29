@@ -193,21 +193,20 @@ export const de: Record<TranslationKey, string> = {
   'chat.guestAttachments': 'Anhänge erfordern einen API-Schlüssel',
   'chat.uploading': 'Wird hochgeladen ...',
   'chat.uploadingDocuments': 'Dokumente werden hochgeladen ...',
-  'chat.cannotAttachDocumentsGenerating':
-    'Während der Antworterstellung können keine Dokumente angehängt werden',
-  'chat.noDocumentUploadSupport':
-    'Das ausgewählte Modell unterstützt keine Dokument-Uploads',
+  'chat.cannotAttachFilesGenerating':
+    'Während der Antworterstellung können keine Dateien angehängt werden',
+  'chat.noFileUploadSupport':
+    'Das ausgewählte Modell unterstützt keine Datei-Uploads',
   'chat.recordVoice': 'Sprache aufnehmen',
   'chat.stopRecording': 'Aufnahme beenden',
-  'chat.cannotAttachImagesGenerating':
-    'Während der Antworterstellung können keine Bilder angehängt werden',
+  'chat.cannotTakePhotosGenerating':
+    'Während der Antworterstellung können keine Fotos aufgenommen werden',
   'chat.noImageSupport': 'Das ausgewählte Modell unterstützt keine Bilder',
   'chat.takePhoto': 'Foto aufnehmen',
   'chat.uploadingAudio': 'Audio wird hochgeladen ...',
-  'chat.cannotAttachAudioGenerating':
-    'Während der Antworterstellung kann kein Audio angehängt werden',
-  'chat.noAudioUploadSupport':
-    'Das ausgewählte Modell unterstützt keine Audio-Uploads',
+  'chat.cannotRecordGenerating':
+    'Während der Antworterstellung kann nicht aufgenommen werden',
+  'chat.noAudioSupport': 'Das ausgewählte Modell unterstützt kein Audio',
   'chat.noTranscriptionModel': 'Kein Transkriptionsmodell ist verfügbar',
   'chat.transcriptionModelsLoading':
     'Transkriptionsmodelle werden noch geladen',

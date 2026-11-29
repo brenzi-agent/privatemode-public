@@ -3,32 +3,51 @@ import { startVoiceRecording } from '../src/lib/voiceRecording';
 
 interface Microphone {
   stopped: boolean;
+  recorder?: { endByItself: () => void };
 }
+
+const realNavigator = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+const realRecorder = Object.getOwnPropertyDescriptor(
+  globalThis,
+  'MediaRecorder',
+);
+
+test.afterEach(() => {
+  for (const [name, descriptor] of [
+    ['navigator', realNavigator],
+    ['MediaRecorder', realRecorder],
+  ] as const) {
+    if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+    else Reflect.deleteProperty(globalThis, name);
+  }
+});
 
 function installMicrophone(
   mimeType: string,
-  failingRecorder = false,
+  failure?: 'constructor' | 'start',
 ): Microphone {
-  const microphone = { stopped: false };
+  const microphone: Microphone = { stopped: false };
   const stream = {
     getTracks: () => [{ stop: () => (microphone.stopped = true) }],
   };
   class FakeRecorder extends EventTarget {
     readonly mimeType = mimeType;
-    private recording = false;
+    state: 'inactive' | 'recording' = 'inactive';
 
     constructor() {
       super();
-      if (failingRecorder) throw new Error('unsupported');
+      if (failure === 'constructor') throw new Error('unsupported');
+      microphone.recorder = { endByItself: () => this.stop() };
     }
 
     start() {
-      this.recording = true;
+      if (failure === 'start') throw new Error('cannot record');
+      this.state = 'recording';
     }
 
     stop() {
-      if (!this.recording) return;
-      this.recording = false;
+      if (this.state === 'inactive') throw new Error('already inactive');
+      this.state = 'inactive';
       setTimeout(() => {
         this.dispatchEvent(
           Object.assign(new Event('dataavailable'), {
@@ -55,34 +74,42 @@ test('voice recordings return an audio file and release the microphone', async (
   const recording = await startVoiceRecording();
   expect(microphone.stopped).toBe(false);
 
-  const file = await recording.stop();
+  recording.stop();
+  expect(microphone.stopped).toBe(true);
+  const file = await recording.file;
 
   expect(file.name).toMatch(/^voice-recording-\d{2}-\d{2}-\d{2}\.webm$/);
   expect(file.type).toBe('audio/webm');
   expect(await file.text()).toBe('voice');
-  expect(microphone.stopped).toBe(true);
 });
 
 test('voice recordings name the file by the recorded format', async () => {
   installMicrophone('audio/mp4');
-  const file = await (await startVoiceRecording()).stop();
+  const recording = await startVoiceRecording();
+  recording.stop();
+  const file = await recording.file;
 
   expect(file.name).toMatch(/\.mp4$/);
   expect(file.type).toBe('audio/mp4');
 });
 
-test('voice recordings release the microphone when cancelled', async () => {
+test('voice recordings return the file when the recorder ends by itself', async () => {
   const microphone = installMicrophone('audio/ogg;codecs=opus');
   const recording = await startVoiceRecording();
 
-  recording.cancel();
+  microphone.recorder!.endByItself();
+  const file = await recording.file;
 
+  expect(await file.text()).toBe('voice');
   expect(microphone.stopped).toBe(true);
+  recording.stop();
 });
 
-test('voice recordings release the microphone when recording cannot start', async () => {
-  const microphone = installMicrophone('audio/webm', true);
+for (const failure of ['constructor', 'start'] as const) {
+  test(`voice recordings release the microphone when the recorder fails in ${failure}`, async () => {
+    const microphone = installMicrophone('audio/webm', failure);
 
-  await expect(startVoiceRecording()).rejects.toThrow('unsupported');
-  expect(microphone.stopped).toBe(true);
-});
+    await expect(startVoiceRecording()).rejects.toThrow();
+    expect(microphone.stopped).toBe(true);
+  });
+}

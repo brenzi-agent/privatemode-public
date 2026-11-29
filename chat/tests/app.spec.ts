@@ -836,7 +836,7 @@ test.describe('Web search', () => {
     ).toBeNull();
   });
 
-  test('should always allow web access in new chats only after choosing it', async ({
+  test("should start new chats with the chosen web access and branches with their source's", async ({
     page,
   }) => {
     const allowedChats = () =>
@@ -847,9 +847,10 @@ test.describe('Web search', () => {
           }[]
         ).map((chat) => chat.alwaysAllowWebAccess === true),
       );
-    await web.injectTestChat(
-      page,
+    const answeredChat = (title: string, alwaysAllowWebAccess?: true) =>
       web.createTestChat({
+        title,
+        alwaysAllowWebAccess,
         messages: [
           {
             id: crypto.randomUUID(),
@@ -858,12 +859,20 @@ test.describe('Web search', () => {
             timestamp: Date.now(),
           },
         ],
-      }),
-    );
+      });
+    const branch = async (title: string) => {
+      await page
+        .locator('.chat-item-wrapper')
+        .filter({ hasText: title })
+        .click();
+      await page.locator('.message.assistant .branch-message-button').click();
+    };
+    await web.injectTestChat(page, answeredChat('Asking Chat'));
+    await web.injectTestChat(page, answeredChat('Allowing Chat', true));
     await page.reload();
     await web.waitForAppReady(page);
     await page.locator('.new-chat-btn').click();
-    await expect.poll(allowedChats).toEqual([false, false]);
+    await expect.poll(allowedChats).toEqual([false, true, false]);
 
     await page.locator('a[href="/settings"]').click();
     const section = settingsSection(page, 'Web search');
@@ -874,21 +883,21 @@ test.describe('Web search', () => {
     await page.reload();
     await expect(allow).toHaveAttribute('aria-pressed', 'true');
     await page.locator('.new-chat-btn').click();
-    await expect.poll(allowedChats).toEqual([false, false, true]);
+    await expect.poll(allowedChats).toEqual([false, true, false, true]);
 
-    await page
-      .locator('.chat-item-wrapper')
-      .filter({ hasText: 'Test Chat' })
-      .click();
-    await page.locator('.message.assistant .branch-message-button').click();
-    await expect.poll(allowedChats).toEqual([false, false, true, false]);
+    await branch('Asking Chat');
+    await expect.poll(allowedChats).toEqual([false, true, false, true, false]);
 
     await page.locator('a[href="/settings"]').click();
     await ask.click();
+    await branch('Allowing Chat');
+    await expect
+      .poll(allowedChats)
+      .toEqual([false, true, false, true, false, true]);
     await page.locator('.new-chat-btn').click();
     await expect
       .poll(allowedChats)
-      .toEqual([false, false, true, false, false]);
+      .toEqual([false, true, false, true, false, true, false]);
   });
 
   test('should show the full query and address of each web access', async ({
@@ -1198,7 +1207,7 @@ test.describe('Invite link', () => {
 test.describe('Composer on a phone', () => {
   test.use({ viewport: { width: 360, height: 740 } });
 
-  test('should keep the send button inside the composer with all controls', async ({
+  test('should keep every control inside the composer with five controls on the left', async ({
     page,
   }) => {
     await web.resetApp(page);
@@ -1206,15 +1215,19 @@ test.describe('Composer on a phone', () => {
       const control = controls.querySelector('button')!;
       for (let i = 0; i < 3; i++) controls.append(control.cloneNode(true));
     });
+    await expect(page.locator('.left-buttons button')).toHaveCount(5);
     const composer = await page.locator('.chat-input-wrapper').boundingBox();
-    const send = await page
-      .getByRole('button', { name: 'Send message' })
-      .boundingBox();
-    const sendEnd = send!.x + send!.width;
     const composerEnd = composer!.x + composer!.width;
+    const controlEnds = await page
+      .locator('.button-row button')
+      .evaluateAll((buttons) =>
+        buttons.map((button) => button.getBoundingClientRect().right),
+      );
 
-    expect(sendEnd, `send ends at ${sendEnd}, composer at ${composerEnd}`)
-      .toBeLessThanOrEqual(composerEnd);
+    expect(
+      Math.max(...controlEnds),
+      `controls end at ${controlEnds.join(', ')}, composer at ${composerEnd}`,
+    ).toBeLessThanOrEqual(composerEnd);
     expect(composerEnd).toBeLessThanOrEqual(360);
   });
 });
