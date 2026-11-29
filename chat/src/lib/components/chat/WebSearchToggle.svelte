@@ -2,36 +2,22 @@
   import { Globe } from 'lucide-svelte';
   import Tooltip from '../common/Tooltip.svelte';
   import { t } from '#lib/i18n.js';
-  import type { WebSearchState } from '#lib/searchStore.js';
 
-  let {
-    state,
-    disabled = false,
-    onToggle,
-  }: {
-    state: WebSearchState;
-    disabled?: boolean;
-    onToggle: () => void;
-  } = $props();
+  let { allowed, onToggle }: { allowed: boolean; onToggle: () => void } =
+    $props();
 
   const label = $derived(
-    state === 'off'
-      ? $t('chat.webSearchOff')
-      : state === 'ask'
-        ? $t('chat.webSearchOn')
-        : $t('chat.webSearchAuto'),
+    allowed ? $t('chat.webAccessAllowed') : $t('chat.webAccessAsk'),
   );
 </script>
 
 <Tooltip text={label}>
   <button
     class="web-search-toggle"
-    class:active={state !== 'off'}
-    class:auto={state === 'auto'}
+    class:allowed
     type="button"
-    {disabled}
     aria-label={label}
-    aria-pressed={state !== 'off'}
+    aria-pressed={allowed}
     onclick={onToggle}
   >
     <Globe size={18} />
@@ -56,17 +42,8 @@
     color: var(--color-text-primary);
   }
 
-  .web-search-toggle.active {
-    color: var(--color-accent);
-  }
-
-  .web-search-toggle.auto {
+  .web-search-toggle.allowed {
     color: var(--color-bg-surface);
     background: var(--color-accent);
-  }
-
-  .web-search-toggle:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
   }
 </style>

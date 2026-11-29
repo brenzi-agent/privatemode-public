@@ -3,7 +3,6 @@ import { PrivatemodeAI } from 'privatemode-ai';
 import { get, writable } from 'svelte/store';
 import { authIdentity, currentAuthentication } from './authStore';
 import { translate } from './i18n';
-import { promptCacheSaltFor } from './promptCacheSalt';
 
 export interface Model {
   id: string;
@@ -22,6 +21,27 @@ export const modelsLoaded = writable<boolean>(false);
 export const modelsLoading = writable<boolean>(false);
 export const modelsError = writable<string | null>(null);
 export const models = writable<Model[]>([]);
+
+const PROMPT_CACHE_SALT_LABEL = 'privatemode/prompt-cache-salt/v1';
+
+async function promptCacheSaltFor(apiKey: string): Promise<string> {
+  const encoder = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    'raw',
+    encoder.encode(apiKey),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign'],
+  );
+  const mac = await crypto.subtle.sign(
+    'HMAC',
+    key,
+    encoder.encode(PROMPT_CACHE_SALT_LABEL),
+  );
+  return Array.from(new Uint8Array(mac), (byte) =>
+    byte.toString(16).padStart(2, '0'),
+  ).join('');
+}
 
 const SECRET_STORAGE_KEY = 'privatemode-secret';
 const MANIFEST_STORAGE_KEY = 'privatemode-manifest';

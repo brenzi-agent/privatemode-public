@@ -67,7 +67,7 @@ function toolOutput(result: unknown): McpToolOutput {
 
 export class McpSession {
   private sessionId: string | null = null;
-  private initialized = false;
+  private negotiatedVersion: string | null = null;
   private nextId = 1;
 
   constructor(
@@ -81,7 +81,9 @@ export class McpSession {
       Authorization: `Bearer ${this.token}`,
       'Content-Type': 'application/json',
     });
-    if (this.initialized) headers.set('MCP-Protocol-Version', PROTOCOL_VERSION);
+    if (this.negotiatedVersion !== null) {
+      headers.set('MCP-Protocol-Version', this.negotiatedVersion);
+    }
     if (this.sessionId !== null) headers.set('Mcp-Session-Id', this.sessionId);
     return fetch(this.url, {
       method: 'POST',
@@ -113,8 +115,8 @@ export class McpSession {
 
   private async initialize(signal: AbortSignal): Promise<void> {
     this.sessionId = null;
-    this.initialized = false;
-    const { response } = await this.request(
+    this.negotiatedVersion = null;
+    const { result, response } = await this.request(
       'initialize',
       {
         protocolVersion: PROTOCOL_VERSION,
@@ -124,12 +126,15 @@ export class McpSession {
       signal,
     );
     this.sessionId = response.headers.get('mcp-session-id');
-    this.initialized = true;
+    const { protocolVersion } = (result ?? {}) as { protocolVersion?: unknown };
+    this.negotiatedVersion =
+      typeof protocolVersion === 'string' ? protocolVersion : PROTOCOL_VERSION;
     const notified = await this.post(
       { jsonrpc: '2.0', method: 'notifications/initialized' },
       signal,
     );
     if (!notified.ok) {
+      this.negotiatedVersion = null;
       throw new McpError(
         `notifications/initialized: HTTP ${notified.status}`,
         notified.status,
@@ -142,7 +147,7 @@ export class McpSession {
     args: Record<string, unknown>,
     signal: AbortSignal,
   ): Promise<McpToolOutput> {
-    if (!this.initialized) await this.initialize(signal);
+    if (this.negotiatedVersion === null) await this.initialize(signal);
     const params = { name, arguments: args };
     try {
       const { result } = await this.request('tools/call', params, signal);

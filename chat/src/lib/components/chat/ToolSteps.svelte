@@ -56,7 +56,7 @@
         </div>
         <p class="tool-step-target">{step.request.url}</p>
       {/if}
-      {#if step.error}
+      {#if step.status === 'failed'}
         <p class="tool-step-detail">{step.error}</p>
       {/if}
       {#if step.status === 'pending'}

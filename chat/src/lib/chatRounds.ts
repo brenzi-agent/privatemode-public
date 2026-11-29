@@ -1,21 +1,16 @@
 import type OpenAI from 'openai';
 import type { WebToolRequest } from './webTools';
 
-export type ToolStepStatus =
-  | 'pending'
-  | 'running'
-  | 'done'
-  | 'declined'
-  | 'failed';
+type SettledStatus = 'pending' | 'running' | 'done' | 'declined';
 
-export interface ToolStep {
-  id: string;
-  request: WebToolRequest;
-  status: ToolStepStatus;
-  error?: string;
-}
+export type ToolStep = { id: string; request: WebToolRequest } & (
+  | { status: SettledStatus }
+  | { status: 'failed'; error: string }
+);
 
-export type ToolDecision = 'approve' | 'approveAll' | 'skip';
+export type ToolStepStatus = ToolStep['status'];
+
+export type ToolDecision = 'approve' | 'skip';
 
 export type ChatRequest = OpenAI.ChatCompletionCreateParamsStreaming & {
   chat_template_kwargs?: Record<string, boolean>;
@@ -57,13 +52,20 @@ export const MAX_TOOL_ROUNDS = 8;
 const TOOL_DECLINED =
   'The user declined this tool call. Answer without web access.';
 
+const STOPPED = 'Stopped before it finished.';
+
 export function settleToolSteps(steps: ToolStep[]): ToolStep[] {
   return steps.map(
     (step): ToolStep =>
       step.status === 'pending'
-        ? { ...step, status: 'declined' }
+        ? { id: step.id, request: step.request, status: 'declined' }
         : step.status === 'running'
-          ? { ...step, status: 'failed' }
+          ? {
+              id: step.id,
+              request: step.request,
+              status: 'failed',
+              error: STOPPED,
+            }
           : step,
   );
 }
@@ -78,17 +80,10 @@ export async function runChatRounds(
   let generationMs = 0;
   let steps: ToolStep[] = [];
   let toolsAllowed = tools !== undefined;
-  let allApproved = false;
 
-  const setSteps = (next: ToolStep[]) => {
-    steps = next;
+  const replaceStep = (next: ToolStep) => {
+    steps = steps.map((step) => (step.id === next.id ? next : step));
     onSteps(steps);
-  };
-
-  const updateStep = (id: string, change: Partial<ToolStep>) => {
-    setSteps(
-      steps.map((step) => (step.id === id ? { ...step, ...change } : step)),
-    );
   };
 
   const callTool = async (
@@ -99,30 +94,24 @@ export async function runChatRounds(
     if (!toolsAllowed) return TOOL_DECLINED;
     const parsed = webTools.parse(name, rawArguments);
     if (parsed === null) return `The call of ${name} was invalid.`;
-    const step: ToolStep = {
-      id: crypto.randomUUID(),
-      request: parsed,
-      status: 'pending',
-    };
-    setSteps([...steps, step]);
-    const decision = allApproved
-      ? 'approve'
-      : await webTools.decide(step, signal);
-    if (decision === 'approveAll') allApproved = true;
-    if (decision === 'skip') {
+    const step = { id: crypto.randomUUID(), request: parsed };
+    const pending: ToolStep = { ...step, status: 'pending' };
+    steps = [...steps, pending];
+    onSteps(steps);
+    if ((await webTools.decide(pending, signal)) === 'skip') {
       toolsAllowed = false;
-      updateStep(step.id, { status: 'declined' });
+      replaceStep({ ...step, status: 'declined' });
       return TOOL_DECLINED;
     }
-    updateStep(step.id, { status: 'running' });
+    replaceStep({ ...step, status: 'running' });
     try {
       const output = await webTools.run(parsed, signal);
-      updateStep(step.id, { status: 'done' });
+      replaceStep({ ...step, status: 'done' });
       return output === '' ? 'No results.' : output;
     } catch (error) {
       if (signal.aborted) throw error;
       const message = error instanceof Error ? error.message : String(error);
-      updateStep(step.id, { status: 'failed', error: message });
+      replaceStep({ ...step, status: 'failed', error: message });
       return `The tool failed: ${message}`;
     }
   };
@@ -138,9 +127,13 @@ export async function runChatRounds(
     const startedAt = Date.now();
     const calls: { id: string; name: string; arguments: string }[] = [];
     let roundContent = '';
+    let roundReasoning = '';
     for await (const chunk of await stream(body, signal)) {
       const delta = chunk.choices[0]?.delta as ChatDelta | undefined;
-      if (delta?.reasoning) reasoning += delta.reasoning;
+      if (delta?.reasoning) {
+        reasoning += delta.reasoning;
+        roundReasoning += delta.reasoning;
+      }
       if (delta?.content) {
         content += delta.content;
         roundContent += delta.content;
@@ -187,7 +180,12 @@ export async function runChatRounds(
       });
     }
     if (roundContent !== '') content += '\n\n';
+    if (roundReasoning !== '') reasoning += '\n\n';
   }
 
-  return { content: content.trimEnd(), reasoning, generationMs };
+  return {
+    content: content.trimEnd(),
+    reasoning: reasoning.trimEnd(),
+    generationMs,
+  };
 }

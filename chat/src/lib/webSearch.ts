@@ -1,7 +1,24 @@
-import { get } from 'svelte/store';
+import { derived, get } from 'svelte/store';
+import { apiKey } from './authStore';
 import { McpSession } from './mcpClient';
-import { SEARCH_MCP_URL, searchToken } from './searchStore';
+import { storedSecret } from './secretStore';
 import { mcpArguments, type WebToolRequest } from './webTools';
+
+export const SEARCH_MCP_URL: string = import.meta.env.VITE_SEARCH_MCP_URL ?? '';
+
+const storedSearchToken = storedSecret('privatemode_search_token');
+
+export const searchToken = storedSearchToken.value;
+
+export const saveSearchToken = storedSearchToken.save;
+
+export const removeSearchToken = storedSearchToken.remove;
+
+export const webSearchAvailable = derived(
+  [searchToken, apiKey],
+  ([$searchToken, $apiKey]) =>
+    SEARCH_MCP_URL !== '' && $searchToken !== null && $apiKey !== null,
+);
 
 let session: { token: string; mcp: McpSession } | null = null;
 

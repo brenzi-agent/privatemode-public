@@ -73,7 +73,7 @@ export const en = {
   'settings.apiKeyRemove': 'Remove API key',
   'settings.webSearch': 'Web search',
   'settings.webSearchDescription':
-    'With web search on in a chat, the model can search the web and read pages after your approval. Each query and page address goes in plain text from this browser to {host} and from there to search engines and websites. The access token of {host} is stored in this browser only.',
+    'With an API key and this token saved, the model can search the web and read pages. Each call waits for your approval, unless you always allow them in a chat with the globe button. Each query and page address goes in plain text from this browser to {host} and from there to search engines and websites. The access token of {host} is stored in this browser only.',
   'settings.webSearchToken': 'Search access token',
   'settings.webSearchTokenPlaceholder': 'Paste the access token',
   'settings.webSearchTokenActive': 'An access token is saved in this browser.',
@@ -119,13 +119,12 @@ export const en = {
     '{action} (extended) thinking mode. This lets the model reason more deeply about the request before providing a response',
   'chat.enable': 'Enable',
   'chat.disable': 'Disable',
-  'chat.webSearchOn':
-    'Web search is on in this chat; each call waits for your approval. Turn it off',
-  'chat.webSearchAuto':
-    'Web search runs without approval in this chat until you reload. Ask again for each call',
-  'chat.webSearchOff': 'Turn on web search for this chat',
+  'chat.webAccessAsk':
+    'Web searches and page reads wait for your approval in this chat. Always allow them',
+  'chat.webAccessAllowed':
+    'Web searches and page reads run without asking in this chat. Ask before each one',
   'webSearch.systemPrompt':
-    'You can search the web with searxng_web_search and read web pages with web_url_read. The user approves each call. Use them only when the request needs current or external information, and cite the URLs you used. Today is {date}.',
+    'You can search the web with searxng_web_search and read web pages with web_url_read. Use them when the request needs current or external information, and cite the URLs you used. The user may decline a call. Today is {date}.',
   'webSearch.steps': 'Web access',
   'webSearch.search': 'Search',
   'webSearch.read': 'Read page',
@@ -137,7 +136,7 @@ export const en = {
   'webSearch.declined': 'Skipped',
   'webSearch.failed': 'Failed',
   'webSearch.approve': 'Approve',
-  'webSearch.approveAll': 'Approve all in this chat',
+  'webSearch.approveAll': 'Always allow in this chat',
   'webSearch.skip': 'Answer without searching',
   'chat.modelUnavailable':
     'The model used in this chat ({model}) is no longer available.',

@@ -3,6 +3,8 @@ import type OpenAI from 'openai';
 const TIME_RANGES = ['day', 'week', 'month', 'year'] as const;
 type TimeRange = (typeof TIME_RANGES)[number];
 
+export const TOOL_CALLING_TASK = 'tool_calling';
+
 const SEARCH_RESULTS = 5;
 const READ_MAX_CHARACTERS = 12000;
 
@@ -54,11 +56,12 @@ export const WEB_SEARCH_TOOLS: OpenAI.ChatCompletionTool[] = [
   },
 ];
 
-const HIDDEN_CHARACTERS = /[\p{Cc}\p{Cf}\p{Co}\p{Cn}\p{Variation_Selector}]/u;
+const HIDDEN_CHARACTERS =
+  /[\p{C}\p{Default_Ignorable_Code_Point}\p{Zl}\p{Zp}]|\p{M}{4,}/u;
 
 function visibleText(value: unknown): string | undefined {
   if (typeof value !== 'string') return undefined;
-  const text = value.trim();
+  const text = value.normalize('NFC').replace(/\p{Zs}/gu, ' ').trim();
   return text !== '' && !HIDDEN_CHARACTERS.test(text) ? text : undefined;
 }
 

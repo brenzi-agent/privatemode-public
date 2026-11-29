@@ -135,16 +135,16 @@ test('chat rounds answer without tools after a skipped call', async () => {
   expect(chat.bodies[1].tool_choice).toBe('none');
 });
 
-test('chat rounds stop asking within an answer after approve all', async () => {
+test('chat rounds ask for the decision of every call', async () => {
   const chat = harness([
     [searchCall('call-1', 'first')],
     [searchCall('call-2', 'second')],
     [{ content: 'Answer' }],
   ]);
 
-  await chat.start(async () => 'approveAll');
+  await chat.start(async () => 'approve');
 
-  expect(chat.decisions).toBe(1);
+  expect(chat.decisions).toBe(2);
   expect(chat.runs).toEqual(['first', 'second']);
 });
 
@@ -172,12 +172,27 @@ test('chat rounds run nothing when the answer is stopped during approval', async
 });
 
 test('web tool calls reject hidden characters and normalize addresses', () => {
+  for (const hidden of [
+    '\\u200b',
+    '\\u202e',
+    '\\u034f',
+    '\\u115f',
+    '\\u17b4',
+    '\\u3164',
+    '\\uffa0',
+    '\\u2028',
+    '\\u0301\\u0301\\u0301\\u0301',
+  ]) {
+    expect(
+      parseWebToolCall('searxng_web_search', `{"query":"a${hidden}b"}`),
+    ).toBeNull();
+  }
   expect(
-    parseWebToolCall('searxng_web_search', '{"query":"a\\u200bb"}'),
-  ).toBeNull();
-  expect(
-    parseWebToolCall('searxng_web_search', '{"query":"abc\\u202edef"}'),
-  ).toBeNull();
+    parseWebToolCall(
+      'searxng_web_search',
+      '{"query":"cafe\\u0301\\u00a0news\\u3000today"}',
+    ),
+  ).toEqual({ tool: 'searxng_web_search', query: 'café news today' });
   expect(
     parseWebToolCall(
       'searxng_web_search',

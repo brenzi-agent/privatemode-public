@@ -79,7 +79,7 @@ export const de: Record<TranslationKey, string> = {
   'settings.apiKeyRemove': 'API-Schlüssel entfernen',
   'settings.webSearch': 'Websuche',
   'settings.webSearchDescription':
-    'Ist die Websuche in einem Chat aktiv, kann das Modell nach deiner Freigabe im Web suchen und Seiten lesen. Jede Suchanfrage und jede Seitenadresse geht im Klartext von diesem Browser an {host} und von dort an Suchmaschinen und Websites. Das Zugriffstoken von {host} wird nur in diesem Browser gespeichert.',
+    'Sind ein API-Schlüssel und dieses Token gespeichert, kann das Modell im Web suchen und Seiten lesen. Jeder Aufruf wartet auf deine Freigabe, ausser du erlaubst sie in einem Chat mit dem Globus-Knopf immer. Jede Suchanfrage und jede Seitenadresse geht im Klartext von diesem Browser an {host} und von dort an Suchmaschinen und Websites. Das Zugriffstoken von {host} wird nur in diesem Browser gespeichert.',
   'settings.webSearchToken': 'Zugriffstoken der Suche',
   'settings.webSearchTokenPlaceholder': 'Zugriffstoken einfügen',
   'settings.webSearchTokenActive':
@@ -127,13 +127,12 @@ export const de: Record<TranslationKey, string> = {
     '(Erweiterten) Denkmodus {action}. Dadurch kann das Modell die Anfrage vor der Antwort gründlicher durchdenken',
   'chat.enable': 'aktivieren',
   'chat.disable': 'deaktivieren',
-  'chat.webSearchOn':
-    'Die Websuche ist in diesem Chat aktiv; jeder Aufruf wartet auf deine Freigabe. Ausschalten',
-  'chat.webSearchAuto':
-    'Die Websuche läuft in diesem Chat bis zum Neuladen ohne Freigabe. Wieder bei jedem Aufruf fragen',
-  'chat.webSearchOff': 'Websuche für diesen Chat einschalten',
+  'chat.webAccessAsk':
+    'Websuchen und Seitenaufrufe warten in diesem Chat auf deine Freigabe. Immer erlauben',
+  'chat.webAccessAllowed':
+    'Websuchen und Seitenaufrufe laufen in diesem Chat ohne Nachfrage. Vor jedem nachfragen',
   'webSearch.systemPrompt':
-    'Du kannst mit searxng_web_search im Web suchen und mit web_url_read Webseiten lesen. Der Benutzer gibt jeden Aufruf frei. Nutze sie nur, wenn die Anfrage aktuelle oder externe Informationen braucht, und nenne die URLs, die du verwendet hast. Heute ist der {date}.',
+    'Du kannst mit searxng_web_search im Web suchen und mit web_url_read Webseiten lesen. Nutze sie, wenn die Anfrage aktuelle oder externe Informationen braucht, und nenne die URLs, die du verwendet hast. Der Benutzer kann einen Aufruf ablehnen. Heute ist der {date}.',
   'webSearch.steps': 'Webzugriffe',
   'webSearch.search': 'Suche',
   'webSearch.read': 'Seite lesen',
@@ -145,7 +144,7 @@ export const de: Record<TranslationKey, string> = {
   'webSearch.declined': 'Übersprungen',
   'webSearch.failed': 'Fehlgeschlagen',
   'webSearch.approve': 'Freigeben',
-  'webSearch.approveAll': 'Alle in diesem Chat freigeben',
+  'webSearch.approveAll': 'In diesem Chat immer erlauben',
   'webSearch.skip': 'Ohne Suche antworten',
   'chat.modelUnavailable':
     'Das in diesem Chat verwendete Modell ({model}) ist nicht mehr verfügbar.',

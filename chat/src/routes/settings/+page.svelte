@@ -12,7 +12,7 @@
     removeSearchToken,
     saveSearchToken,
     searchToken,
-  } from '#lib/searchStore.js';
+  } from '#lib/webSearch.js';
   import {
     models as modelsStore,
     modelsError,

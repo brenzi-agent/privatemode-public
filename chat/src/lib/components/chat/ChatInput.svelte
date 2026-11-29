@@ -20,10 +20,7 @@
   import TokenIndicator from './TokenIndicator.svelte';
   import ThinkingToggle from './ThinkingToggle.svelte';
   import WebSearchToggle from './WebSearchToggle.svelte';
-  import { webSearchAvailable } from '#lib/searchStore.js';
-  import type { WebSearchState } from '#lib/searchStore.js';
-  import { runWebTool } from '#lib/webSearch.js';
-  import { WEB_SEARCH_TOOLS, parseWebToolCall } from '#lib/webTools.js';
+  import { webSearchAvailable } from '#lib/webSearch.js';
   import { chatStore } from '#lib/chatStore.js';
   import type { AttachedFile, AttachedImage, Message } from '#lib/chatStore.js';
   import { countWords } from '#lib/chatStore.js';
@@ -123,13 +120,7 @@
     ? $chatStore.find((c) => c.id === currentChatId)
     : null;
   $: activeModel = currentChat?.modelId ?? selectedModel;
-  const autoApprovedChats = chatStore.autoApprovedChats;
-  let webSearchState: WebSearchState = 'off';
-  $: webSearchState = !currentChat?.webSearch
-    ? 'off'
-    : $autoApprovedChats.has(currentChat.id)
-      ? 'auto'
-      : 'ask';
+  $: webAccessAlwaysAllowed = currentChat?.alwaysAllowWebAccess === true;
   $: chatHasError = currentChat?.hasError ?? false;
   $: chatModelUnavailable =
     $modelsLoaded &&
@@ -308,16 +299,6 @@
           shouldSendThinkingToggle && thinkingToggleParam
             ? { paramName: thinkingToggleParam, enabled: activeThinkingEnabled }
             : undefined,
-        tools: $webSearchAvailable
-          ? {
-              definitions: WEB_SEARCH_TOOLS,
-              systemPrompt: $t('webSearch.systemPrompt', {
-                date: new Date().toISOString().slice(0, 10),
-              }),
-              parse: parseWebToolCall,
-              run: runWebTool,
-            }
-          : undefined,
         promptCacheSalt: $promptCacheSalt ?? undefined,
         signal: abortController.signal,
       });
@@ -337,14 +318,13 @@
     }
   }
 
-  function toggleWebSearch() {
+  function toggleWebAccess() {
     let chatId = currentChatId;
     if (!chatId) {
       chatId = chatStore.createChat();
       onChatCreated(chatId);
     }
-    if (webSearchState === 'auto') chatStore.askForEachToolCall(chatId);
-    else chatStore.setWebSearch(chatId, webSearchState === 'off');
+    chatStore.setAlwaysAllowWebAccess(chatId, !webAccessAlwaysAllowed);
   }
 
   function stopGeneration() {
@@ -743,9 +723,8 @@
         {/if}
         {#if $webSearchAvailable}
           <WebSearchToggle
-            state={webSearchState}
-            disabled={isGenerating}
-            onToggle={toggleWebSearch}
+            allowed={webAccessAlwaysAllowed}
+            onToggle={toggleWebAccess}
           />
         {/if}
       </div>
