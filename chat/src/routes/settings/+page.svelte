@@ -6,6 +6,7 @@
   import { themePreference } from '#lib/themeStore.js';
   import type { ThemePreference } from '#lib/themeStore.js';
   import { localePreference, t, type LocalePreference } from '#lib/i18n.js';
+  import { apiKey, saveApiKey, removeApiKey } from '#lib/authStore.js';
   import {
     models as modelsStore,
     modelsError,
@@ -21,6 +22,7 @@
   import { onMount } from 'svelte';
 
   let showDeleteConfirm = $state(false);
+  let apiKeyInput = $state('');
   let currentTheme = $state<ThemePreference>('system');
   let currentLocalePreference = $state<LocalePreference>('system');
   let currentTranscriptionModel =
@@ -89,6 +91,13 @@
     );
   }
 
+  function handleSaveApiKey(event: SubmitEvent) {
+    event.preventDefault();
+    saveApiKey(apiKeyInput);
+    apiKeyInput = '';
+    goto(resolve('/'));
+  }
+
   function handleDeleteAllChats() {
     chatStore.clear();
     showDeleteConfirm = false;
@@ -113,6 +122,51 @@
   </div>
 
   <div class="settings-content">
+    <section class="setting-section">
+      <h2>{$t('settings.apiKey')}</h2>
+      <p class="setting-description">
+        {$t('settings.apiKeyDescription')}
+        <a
+          href="https://portal.privatemode.ai"
+          target="_blank"
+          rel="noopener noreferrer">{$t('settings.apiKeyCreate')}</a
+        >
+      </p>
+      {#if $apiKey !== null}
+        <p class="api-key-active">
+          {$t('settings.apiKeyActive', { suffix: $apiKey.slice(-4) })}
+        </p>
+        <button
+          onclick={removeApiKey}
+          class="cancel-btn"
+        >
+          {$t('settings.apiKeyRemove')}
+        </button>
+      {:else}
+        <form
+          class="api-key-form"
+          onsubmit={handleSaveApiKey}
+        >
+          <input
+            class="api-key-input"
+            type="password"
+            autocomplete="off"
+            spellcheck="false"
+            aria-label={$t('settings.apiKey')}
+            placeholder={$t('settings.apiKeyPlaceholder')}
+            bind:value={apiKeyInput}
+          />
+          <button
+            class="theme-option api-key-save"
+            type="submit"
+            disabled={apiKeyInput.trim() === ''}
+          >
+            {$t('settings.apiKeySave')}
+          </button>
+        </form>
+      {/if}
+    </section>
+
     <section class="setting-section">
       <h2>{$t('settings.appearance')}</h2>
       <p class="setting-description">
@@ -289,6 +343,42 @@
     color: var(--color-text-muted);
     font-size: 14px;
     margin: 0 0 20px 0;
+  }
+
+  .setting-description a {
+    color: var(--color-accent);
+  }
+
+  .api-key-active {
+    margin: 0 0 16px 0;
+    color: var(--color-text-heading);
+    font-size: 14px;
+  }
+
+  .api-key-form {
+    display: flex;
+    gap: 8px;
+  }
+
+  .api-key-input {
+    flex: 1;
+    min-width: 0;
+    padding: 10px 12px;
+    background: var(--color-bg-surface);
+    color: var(--color-text-heading);
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    font-size: 14px;
+    font-family: 'Inter Variable', sans-serif;
+  }
+
+  .api-key-save {
+    width: auto;
+  }
+
+  .api-key-save:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
   }
 
   .theme-picker {

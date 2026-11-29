@@ -486,12 +486,12 @@ test.describe('Anonymous limits', () => {
     await web.resetApp(page);
   });
 
-  test('should require sign-in for document uploads', async ({ page }) => {
+  test('should require an API key for document uploads', async ({ page }) => {
     const fileContent = 'This is a test document with important information.';
 
     await expect(
       page.getByRole('button', {
-        name: 'Sign in to upload documents, images, or audio',
+        name: 'Add an API key to upload documents, images, or audio',
         exact: true,
       }),
     ).toBeEnabled();
@@ -508,7 +508,7 @@ test.describe('Anonymous limits', () => {
     ).toBeVisible();
     await expect(
       page.getByRole('button', {
-        name: 'Sign in for longer chats and uploads',
+        name: 'Add an API key for longer chats and uploads',
       }),
     ).toBeVisible();
     const fileInput = page.locator('input[type="file"][accept*=".md"]');
@@ -558,7 +558,7 @@ test.describe('Anonymous limits', () => {
     ).toBeVisible();
     await expect(
       page.getByRole('button', {
-        name: 'Sign in for longer chats and uploads',
+        name: 'Add an API key for longer chats and uploads',
       }),
     ).toBeVisible();
     await expect(page.locator('.send-button')).toBeEnabled();
@@ -568,7 +568,7 @@ test.describe('Anonymous limits', () => {
       page.getByLabel('1001/1000 conversation characters', { exact: true }),
     ).toBeVisible();
     await expect(
-      page.getByRole('button', { name: 'Sign in to continue this chat' }),
+      page.getByRole('button', { name: 'Add an API key to continue this chat' }),
     ).toBeVisible();
     await expect(page.locator('.send-button')).toBeDisabled();
     await textarea.press('Enter');
@@ -576,7 +576,7 @@ test.describe('Anonymous limits', () => {
     await textarea.press('Backspace');
     await expect(
       page.getByRole('button', {
-        name: 'Sign in for longer chats and uploads',
+        name: 'Add an API key for longer chats and uploads',
       }),
     ).toBeVisible();
     await expect(page.locator('.send-button')).toBeEnabled();
@@ -669,11 +669,11 @@ test.describe('Anonymous limits', () => {
       }),
     ).toBeVisible();
     await expect(allowance.getByRole('status')).toHaveText(
-      'Conversation limit reached. Sign in to continue this chat.',
+      'Conversation limit reached. Add an API key to continue this chat.',
     );
     await expect(
       page.getByRole('button', {
-        name: 'Sign in to continue this chat',
+        name: 'Add an API key to continue this chat',
         exact: true,
       }),
     ).toBeVisible();

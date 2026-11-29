@@ -1,23 +1,13 @@
 <script lang="ts">
   import {
-    LogIn,
+    KeyRound,
     LogOut,
     CreditCard,
     ChartColumn,
     MoreHorizontal,
   } from 'lucide-svelte';
   import Tooltip from '../common/Tooltip.svelte';
-  import OrgSwitcher from './OrgSwitcher.svelte';
-  import {
-    isSignedIn,
-    userDisplayName,
-    userImageUrl,
-    orgName,
-    userOrganizations,
-    signIn,
-    signOut,
-    clerkLoaded,
-  } from '#lib/authStore.js';
+  import { apiKey, isSignedIn, signIn, removeApiKey } from '#lib/authStore.js';
   import { t } from '#lib/i18n.js';
 
   export let collapsed: boolean;
@@ -53,9 +43,9 @@
     }
   }
 
-  function handleSignOut() {
+  function handleRemoveApiKey() {
     menuOpen = false;
-    signOut();
+    removeApiKey();
   }
 </script>
 
@@ -66,45 +56,23 @@
 
 <div class="auth-section">
   <div class="auth-section-content">
-    {#if !$clerkLoaded}
-      <div
-        class="auth-skeleton"
-        class:collapsed-auth={collapsed}
-      >
-        <div class="skeleton-avatar"></div>
-        <div
-          class="skeleton-text collapsible-text"
-          class:hidden={collapsed}
-        ></div>
-      </div>
-    {:else if $isSignedIn}
+    {#if $isSignedIn}
       <div
         class="auth-user"
         class:collapsed-auth={collapsed}
       >
-        {#if $userImageUrl}
-          <img
-            src={$userImageUrl}
-            alt={$t('sidebar.profile')}
-            class="auth-avatar"
-            title={collapsed ? ($userDisplayName ?? '') : ''}
-          />
-        {:else}
-          <div
-            class="auth-avatar-placeholder"
-            title={collapsed ? ($userDisplayName ?? '') : ''}
-          ></div>
-        {/if}
+        <span
+          class="auth-key-icon"
+          title={collapsed ? $t('sidebar.apiKey') : ''}
+        >
+          <KeyRound size={18} />
+        </span>
         <div
           class="auth-user-info collapsible-text"
           class:hidden={collapsed}
         >
-          <span class="auth-user-name">{$userDisplayName}</span>
-          {#if $userOrganizations.length > 1}
-            <OrgSwitcher />
-          {:else if $orgName}
-            <span class="org-subtitle-static">{$orgName}</span>
-          {/if}
+          <span class="auth-user-name">{$t('sidebar.apiKey')}</span>
+          <span class="org-subtitle-static">…{$apiKey?.slice(-4)}</span>
         </div>
         <div
           class="auth-menu collapsible-text"
@@ -156,7 +124,7 @@
                 class="auth-menu-item"
                 type="button"
                 role="menuitem"
-                on:click={handleSignOut}
+                on:click={handleRemoveApiKey}
               >
                 <LogOut size={14} />
                 <span>{$t('sidebar.signOut')}</span>
@@ -172,7 +140,7 @@
         on:click={signIn}
         title={collapsed ? $t('layout.signIn') : ''}
       >
-        <LogIn size={18} />
+        <KeyRound size={18} />
         <span
           class="collapsible-text"
           class:hidden={collapsed}>{$t('layout.signIn')}</span
@@ -212,20 +180,10 @@
     gap: 0;
   }
 
-  .auth-avatar {
-    width: 28px;
-    height: 28px;
-    border-radius: 50%;
-    object-fit: cover;
+  .auth-key-icon {
+    display: flex;
     flex-shrink: 0;
-  }
-
-  .auth-avatar-placeholder {
-    width: 28px;
-    height: 28px;
-    border-radius: 50%;
-    background: var(--color-bg-hover);
-    flex-shrink: 0;
+    color: var(--color-text-secondary);
   }
 
   .auth-user-info {
@@ -355,43 +313,6 @@
     cursor: pointer;
     opacity: 0.8;
     transition: opacity 0.2s ease-in-out;
-  }
-
-  .auth-skeleton {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-
-  .auth-skeleton.collapsed-auth {
-    justify-content: center;
-  }
-
-  .skeleton-avatar {
-    width: 28px;
-    height: 28px;
-    border-radius: 50%;
-    background: var(--color-bg-hover);
-    flex-shrink: 0;
-    animation: skeleton-pulse 1.5s ease-in-out infinite;
-  }
-
-  .skeleton-text {
-    height: 14px;
-    width: 100px;
-    border-radius: 4px;
-    background: var(--color-bg-hover);
-    animation: skeleton-pulse 1.5s ease-in-out infinite;
-  }
-
-  @keyframes skeleton-pulse {
-    0%,
-    100% {
-      opacity: 1;
-    }
-    50% {
-      opacity: 0.4;
-    }
   }
 
   .collapsible-text {

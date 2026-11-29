@@ -6,7 +6,7 @@
   import { initTheme } from '#lib/themeStore.js';
   import { initLocale, t } from '#lib/i18n.js';
   import { initializeClient } from '#lib/clientStore.js';
-  import { initializeAuth, authIdentity, clerkLoaded } from '#lib/authStore.js';
+  import { authIdentity } from '#lib/authStore.js';
   import { onMount } from 'svelte';
   import { get } from 'svelte/store';
   import '@fontsource-variable/inter/wght.css';
@@ -44,19 +44,10 @@
       }
     };
 
-    initializeAuth().then(() => {
-      if (disposed) return;
+    runInit();
+    unsubscribeAuth = authIdentity.subscribe((identity) => {
+      if (disposed || identity === initializedIdentity) return;
       runInit();
-
-      // Re-initialize the client when the auth identity changes (sign-in/out or
-      // active organization), as that changes the resolved credential and secret.
-      // The subscribe callback also fires immediately with the current value,
-      // which the identity check below skips.
-      unsubscribeAuth = authIdentity.subscribe((identity) => {
-        if (disposed || !$clerkLoaded) return;
-        if (identity === initializedIdentity) return;
-        runInit();
-      });
     });
 
     return () => {
