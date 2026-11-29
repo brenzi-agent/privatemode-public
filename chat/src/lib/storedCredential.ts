@@ -6,7 +6,7 @@ export interface StoredCredential {
   remove: () => void;
 }
 
-function parseCredential(raw: string | null): string | null {
+export function parseCredential(raw: string | null): string | null {
   const credential = raw?.trim() ?? '';
   return credential === '' ? null : credential;
 }
