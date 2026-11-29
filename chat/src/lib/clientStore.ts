@@ -79,6 +79,10 @@ let currentClientOpts: PrivatemodeAIOptions | null = null;
 let currentIdentity: string | null = null;
 let refreshInProgress = false;
 
+function isCurrentIdentity(identity: string): boolean {
+  return identity === get(authIdentity);
+}
+
 function setClient(client: PrivatemodeAI | null): void {
   privatemodeClient.set(client);
 }
@@ -104,11 +108,14 @@ async function performSecretRefresh(): Promise<void> {
       const fresh = new PrivatemodeAI(currentClientOpts);
       await fresh.verify();
       await fresh.refreshSecret();
-      if (identity !== get(authIdentity)) return;
+      if (!isCurrentIdentity(identity)) {
+        fresh.close();
+        return;
+      }
       currentClient = fresh;
       setClient(fresh);
     }
-    if (identity !== get(authIdentity)) return;
+    if (!isCurrentIdentity(identity)) return;
     const exported = currentClient.exportSecret();
     const manifestBytes = currentClient.manifestBytes!;
     saveCachedSession(
@@ -230,7 +237,7 @@ export async function initializeClient(): Promise<void> {
       },
       onSecretUpdate: (secret: ExportedSecret) => {
         // Update cached secret and reschedule refresh when it changes
-        if (identity !== get(authIdentity)) return;
+        if (!isCurrentIdentity(identity)) return;
         const client = get(privatemodeClient);
         if (!client) return;
         const manifestBytes = client.manifestBytes;
