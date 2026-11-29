@@ -1054,6 +1054,7 @@ test.describe('Invite link', () => {
       localStorage.setItem('privatemode_api_key', 'pm-old'),
     );
     await page.reload();
+    await web.waitForAppReady(page);
     const answers = ['dismiss', 'accept'];
     const dialogs: string[] = [];
     page.on('dialog', async (dialog) => {
@@ -1105,7 +1106,7 @@ test.describe('Invite link', () => {
       'href',
       'https://example.org/#api-key=pm-link',
     );
-    await content.getByRole('link', { name: 'Here' }).click();
+    await content.getByRole('link', { name: 'Here', exact: true }).click();
     expect(new URL(page.url()).hash).toBe('');
     expect(await stored(page)).toEqual({ apiKey: null, searchToken: null });
   });
