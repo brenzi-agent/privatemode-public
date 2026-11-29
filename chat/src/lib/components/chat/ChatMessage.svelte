@@ -87,14 +87,14 @@
         thoughtDurationMs={message.thoughtDurationMs}
       />
     {/if}
+    {#if toolSteps.length > 0}
+      <ToolSteps steps={toolSteps} />
+    {/if}
     {#if message.content}
       <div class="message-content">
         <!-- eslint-disable-next-line svelte/no-at-html-tags -- sanitized by DOMPurify in renderMarkdown -->
         {@html message.renderedContent}
       </div>
-    {/if}
-    {#if toolSteps.length > 0}
-      <ToolSteps steps={toolSteps} />
     {/if}
   </div>
   <div

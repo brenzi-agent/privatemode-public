@@ -929,7 +929,7 @@ test.describe('Web search', () => {
       .toEqual([true]);
   });
 
-  test('should show the full query and address of each web access', async ({
+  test('should show the full query and address of each web access before the answer', async ({
     page,
   }) => {
     const query =
@@ -977,6 +977,18 @@ test.describe('Web search', () => {
     await expect(steps.getByText('Time range: past week')).toBeVisible();
     await expect(steps.getByText('Done', { exact: true })).toBeVisible();
     await expect(steps.getByText('Skipped', { exact: true })).toBeVisible();
+    expect(
+      await steps.evaluate((list) => {
+        const answer = list.closest('.message')?.querySelector('.message-content');
+        return (
+          answer !== null &&
+          answer !== undefined &&
+          (list.compareDocumentPosition(answer) &
+            Node.DOCUMENT_POSITION_FOLLOWING) !==
+            0
+        );
+      }),
+    ).toBe(true);
     expect(
       await steps
         .locator('.tool-step-target')

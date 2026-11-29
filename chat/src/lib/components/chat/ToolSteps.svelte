@@ -119,7 +119,7 @@
 <style>
   .tool-steps {
     list-style: none;
-    margin: 0.75rem 0 0 0;
+    margin: 0;
     padding: 0;
     display: flex;
     flex-direction: column;
