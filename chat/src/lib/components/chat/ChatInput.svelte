@@ -20,7 +20,10 @@
   import TokenIndicator from './TokenIndicator.svelte';
   import ThinkingToggle from './ThinkingToggle.svelte';
   import WebSearchToggle from './WebSearchToggle.svelte';
-  import { webSearchAvailable } from '#lib/webSearch.js';
+  import {
+    webAccessAllowedInNewChats,
+    webSearchAvailable,
+  } from '#lib/webSearch.js';
   import { chatStore } from '#lib/chatStore.js';
   import type { AttachedFile, AttachedImage, Message } from '#lib/chatStore.js';
   import { countWords } from '#lib/chatStore.js';
@@ -120,7 +123,9 @@
     ? $chatStore.find((c) => c.id === currentChatId)
     : null;
   $: activeModel = currentChat?.modelId ?? selectedModel;
-  $: webAccessAlwaysAllowed = currentChat?.alwaysAllowWebAccess === true;
+  $: webAccessAlwaysAllowed = currentChat
+    ? currentChat.alwaysAllowWebAccess === true
+    : $webAccessAllowedInNewChats;
   $: chatHasError = currentChat?.hasError ?? false;
   $: chatModelUnavailable =
     $modelsLoaded &&

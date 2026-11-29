@@ -12,6 +12,7 @@
     removeSearchToken,
     saveSearchToken,
     searchToken,
+    webAccessAllowedInNewChats,
   } from '#lib/webSearch.js';
   import {
     models as modelsStore,
@@ -235,6 +236,34 @@
           onSave: handleSaveSearchToken,
           onRemove: removeSearchToken,
         })}
+        <div class="new-chat-access">
+          <p
+            id="web-access-in-new-chats"
+            class="setting-description"
+          >
+            {$t('settings.webAccessInNewChats')}
+          </p>
+          <div
+            class="theme-picker"
+            role="group"
+            aria-labelledby="web-access-in-new-chats"
+          >
+            {#each [false, true] as allowed (allowed)}
+              <button
+                class="theme-option"
+                class:active={$webAccessAllowedInNewChats === allowed}
+                aria-pressed={$webAccessAllowedInNewChats === allowed}
+                onclick={() => webAccessAllowedInNewChats.set(allowed)}
+              >
+                {$t(
+                  allowed
+                    ? 'settings.webAccessInNewChatsAllow'
+                    : 'settings.webAccessInNewChatsAsk',
+                )}
+              </button>
+            {/each}
+          </div>
+        </div>
       </section>
     {/if}
 
@@ -485,6 +514,10 @@
   .secret-form .secret-save {
     width: auto;
     align-self: flex-start;
+  }
+
+  .new-chat-access {
+    margin-top: 24px;
   }
 
   .secret-save:disabled {

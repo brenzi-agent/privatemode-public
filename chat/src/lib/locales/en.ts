@@ -78,6 +78,10 @@ export const en = {
   'settings.webSearchTokenPlaceholder': 'Paste the access token',
   'settings.webSearchTokenActive': 'An access token is saved in this browser.',
   'settings.webSearchTokenRemove': 'Remove access token',
+  'settings.webAccessInNewChats':
+    'Web searches and page reads in new chats. The globe button in a chat changes this for that chat.',
+  'settings.webAccessInNewChatsAsk': 'Ask before each one',
+  'settings.webAccessInNewChatsAllow': 'Always allow',
   'settings.invite': 'Invite link',
   'settings.inviteDescription':
     'Create a link that saves an API key and the search access token in the browser that opens it. The keys follow the # of the link, which browsers do not send to this server. Anyone who has the link can use them, so send it over a private channel. Create a separate API key for each person: requests with one key use one prompt cache.',

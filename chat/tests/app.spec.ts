@@ -836,6 +836,42 @@ test.describe('Web search', () => {
     ).toBeNull();
   });
 
+  test('should always allow web access in new chats only after choosing it', async ({
+    page,
+  }) => {
+    const allowedChats = () =>
+      page.evaluate(() =>
+        (
+          JSON.parse(localStorage.getItem('privatemode_chats') ?? '[]') as {
+            alwaysAllowWebAccess?: boolean;
+          }[]
+        ).map((chat) => chat.alwaysAllowWebAccess === true),
+      );
+    await web.injectTestChat(page, web.createTestChat());
+    await page.reload();
+    await web.waitForAppReady(page);
+
+    await page.locator('a[href="/settings"]').click();
+    const section = settingsSection(page, 'Web search');
+    const allow = section.getByRole('button', { name: 'Always allow' });
+    const ask = section.getByRole('button', { name: 'Ask before each one' });
+    await expect(ask).toHaveAttribute('aria-pressed', 'true');
+    await allow.click();
+    await expect(allow).toHaveAttribute('aria-pressed', 'true');
+    await page.locator('.new-chat-btn').click();
+    await expect.poll(allowedChats).toEqual([false, true]);
+
+    await page.locator('a[href="/settings"]').click();
+    await ask.click();
+    await page.locator('.new-chat-btn').click();
+    await expect.poll(allowedChats).toEqual([false, true, false]);
+    expect(
+      await page.evaluate(() =>
+        localStorage.getItem('privatemode_web_access_in_new_chats'),
+      ),
+    ).toBeNull();
+  });
+
   test('should show the full query and address of each web access', async ({
     page,
   }) => {

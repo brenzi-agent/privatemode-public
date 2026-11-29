@@ -85,6 +85,10 @@ export const de: Record<TranslationKey, string> = {
   'settings.webSearchTokenActive':
     'Ein Zugriffstoken ist in diesem Browser gespeichert.',
   'settings.webSearchTokenRemove': 'Zugriffstoken entfernen',
+  'settings.webAccessInNewChats':
+    'Websuchen und Seitenaufrufe in neuen Chats. Der Globus-Knopf in einem Chat ändert dies für diesen Chat.',
+  'settings.webAccessInNewChatsAsk': 'Vor jedem nachfragen',
+  'settings.webAccessInNewChatsAllow': 'Immer erlauben',
   'settings.invite': 'Einladungslink',
   'settings.inviteDescription':
     'Erstelle einen Link, der einen API-Schlüssel und das Zugriffstoken der Suche im Browser speichert, der ihn öffnet. Die Schlüssel stehen nach dem # des Links, den Browser nicht an diesen Server senden. Wer den Link hat, kann sie nutzen; sende ihn deshalb über einen privaten Kanal. Erstelle für jede Person einen eigenen API-Schlüssel: Anfragen mit demselben Schlüssel nutzen denselben Prompt-Cache.',

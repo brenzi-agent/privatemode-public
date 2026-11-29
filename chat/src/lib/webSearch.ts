@@ -1,4 +1,4 @@
-import { derived, get } from 'svelte/store';
+import { derived, get, writable } from 'svelte/store';
 import { apiKey } from './authStore';
 import { McpSession } from './mcpClient';
 import { storedCredential } from './storedCredential';
@@ -13,6 +13,29 @@ export const searchToken = storedSearchToken.value;
 export const saveSearchToken = storedSearchToken.save;
 
 export const removeSearchToken = storedSearchToken.remove;
+
+const WEB_ACCESS_IN_NEW_CHATS_KEY = 'privatemode_web_access_in_new_chats';
+
+function createWebAccessInNewChatsStore() {
+  const store = writable<boolean>(
+    typeof localStorage !== 'undefined' &&
+      localStorage.getItem(WEB_ACCESS_IN_NEW_CHATS_KEY) === 'allowed',
+  );
+
+  return {
+    subscribe: store.subscribe,
+    set(allowed: boolean) {
+      store.set(allowed);
+      if (allowed) {
+        localStorage.setItem(WEB_ACCESS_IN_NEW_CHATS_KEY, 'allowed');
+      } else {
+        localStorage.removeItem(WEB_ACCESS_IN_NEW_CHATS_KEY);
+      }
+    },
+  };
+}
+
+export const webAccessAllowedInNewChats = createWebAccessInNewChatsStore();
 
 export const webSearchAvailable = derived(
   [searchToken, apiKey],

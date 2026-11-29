@@ -14,7 +14,11 @@ import type { ReasoningEffort } from './models';
 import { modelConfig } from './models';
 import { showToast } from './toastStore';
 import { createToolApprovals } from './toolApprovals';
-import { runWebTool, webSearchAvailable } from './webSearch';
+import {
+  runWebTool,
+  webAccessAllowedInNewChats,
+  webSearchAvailable,
+} from './webSearch';
 import {
   TOOL_CALLING_TASK,
   WEB_SEARCH_TOOLS,
@@ -274,6 +278,9 @@ function createChatStore() {
     },
   });
 
+  const webAccessOfNewChat = (): Pick<Chat, 'alwaysAllowWebAccess'> =>
+    get(webAccessAllowedInNewChats) ? { alwaysAllowWebAccess: true } : {};
+
   const saveCurrentChatId = (chatId: string | null) => {
     if (typeof window !== 'undefined') {
       if (chatId) {
@@ -336,6 +343,7 @@ function createChatStore() {
         updatedAt: now,
         lastUserMessageAt: now,
         wordCount: 0,
+        ...webAccessOfNewChat(),
       };
 
       update((chats) => {
@@ -585,6 +593,7 @@ function createChatStore() {
         lastUserMessageAt: now,
         wordCount: calculateChatWordCount(branchedMessages),
         modelId,
+        ...webAccessOfNewChat(),
       };
 
       let saved = false;
