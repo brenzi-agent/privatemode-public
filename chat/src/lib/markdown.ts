@@ -33,6 +33,24 @@ marked.setOptions({
 const markdownCache = new Map<string, string>();
 const MAX_CACHE_SIZE = 1000;
 
+const FORBIDDEN_TAGS = ['style'];
+const FORBIDDEN_ATTRIBUTES = [
+  'style',
+  'popover',
+  'popovertarget',
+  'popovertargetaction',
+];
+
+if (DOMPurify.isSupported) {
+  DOMPurify.addHook('afterSanitizeAttributes', (node) => {
+    if (node.tagName !== 'A') return;
+    const href = node.getAttribute('href') ?? '';
+    if (!/^https?:/i.test(href)) return;
+    node.setAttribute('target', '_blank');
+    node.setAttribute('rel', 'noopener noreferrer');
+  });
+}
+
 export function renderMarkdown(content: string): string {
   if (!content) return '';
 
@@ -43,9 +61,11 @@ export function renderMarkdown(content: string): string {
   const rawHtml = marked.parse(content, { async: false }) as string;
   const cleanHtml = DOMPurify.sanitize(rawHtml, {
     ADD_ATTR: ['data-code'],
+    FORBID_TAGS: FORBIDDEN_TAGS,
+    FORBID_ATTR: FORBIDDEN_ATTRIBUTES,
   });
 
-  if (rawHtml !== cleanHtml) {
+  if (DOMPurify.removed.length > 0) {
     console.warn(
       'Markdown content was sanitized to remove potentially unsafe HTML.',
     );

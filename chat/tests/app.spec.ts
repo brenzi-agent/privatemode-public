@@ -924,3 +924,40 @@ test.describe('Web search', () => {
     await expect(steps.getByRole('button', { name: 'Approve' })).toHaveCount(0);
   });
 });
+
+test.describe('Answer markup', () => {
+  test.beforeEach(async ({ page }) => {
+    await web.resetApp(page);
+  });
+
+  test('should keep answers from styling the page', async ({ page }) => {
+    const chat = web.createTestChat({
+      messages: [
+        {
+          id: crypto.randomUUID(),
+          role: 'assistant',
+          content:
+            '<p>Text</p><style>body{display:none}</style>' +
+            '<a href="https://example.org/" style="position:fixed;inset:0" popover>Source</a>',
+          timestamp: Date.now(),
+        },
+      ],
+    });
+    await web.injectTestChat(page, chat);
+    await page.reload();
+    await web.waitForAppReady(page);
+    await page
+      .locator('.chat-item-wrapper')
+      .filter({ hasText: 'Test Chat' })
+      .click();
+
+    const content = page.locator('.message.assistant .message-content');
+    await expect(content.getByText('Text')).toBeVisible();
+    await expect(content.locator('style')).toHaveCount(0);
+    const link = content.getByRole('link', { name: 'Source' });
+    await expect(link).not.toHaveAttribute('style');
+    await expect(link).not.toHaveAttribute('popover');
+    await expect(link).toHaveAttribute('target', '_blank');
+    await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+  });
+});

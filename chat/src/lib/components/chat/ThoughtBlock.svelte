@@ -87,6 +87,7 @@
     font-size: 0.9rem;
     line-height: 1.45;
     color: var(--color-text-secondary);
+    contain: paint;
   }
 
   @keyframes thinking-shine {

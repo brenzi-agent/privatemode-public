@@ -210,6 +210,7 @@
     font-size: 0.95rem;
     line-height: 1.5;
     word-wrap: break-word;
+    contain: paint;
   }
 
   .message-content :global(code)::-webkit-scrollbar {
