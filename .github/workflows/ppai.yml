@@ -9,12 +9,12 @@ on:
 permissions: {}
 
 jobs:
-  web-app:
+  build:
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: read
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
 
@@ -23,21 +23,64 @@ jobs:
       - name: Build the web app and its WebAssembly module from source
         env:
           VITE_WASM_URL: /privatemode.wasm
-        run: ./scripts/build-web-app.sh --local
+        run: |
+          VITE_WASM_HASH="$(sed -n 's/^VITE_WASM_HASH=//p' chat/.env)" \
+            ./scripts/build-web-app.sh --local
 
       - name: Stage the web app with its licenses
         run: |
           cp -r --no-preserve=mode result/share site
           cp LICENSE LICENSE.MIT site/
           test -s site/licenses.md
-          test -s site/privatemode.wasm
+          echo "$(sed -n 's/^VITE_WASM_HASH=//p' chat/.env)  site/privatemode.wasm" \
+            | sha256sum -c -
 
-      - name: Check, lint and test the web app
+      - name: List the licenses of the WebAssembly module
         run: |
+          nix shell .#go_1_27 --command bash -euo pipefail -c '
+            export GOOS=js GOARCH=wasm CGO_ENABLED=0
+            go list -tags contrast_unstable_api -deps \
+              -f "{{with .Module}}{{if not .Main}}{{.Dir}} {{.Path}}@{{.Version}}{{with .Replace}} => {{.Path}}@{{.Version}}{{end}}{{end}}{{end}}" \
+              ./sdk/wasm | sort -u > wasm-modules.txt
+            missing=""
+            {
+              printf "# Licenses of privatemode.wasm\n\nThe module bundles the Go runtime and these Go modules.\n"
+              printf "\n## Go %s\n\n" "$(go env GOVERSION)"
+              cat "$(go env GOROOT)/LICENSE"
+              while read -r dir name; do
+                printf "\n## %s\n" "$name"
+                found=""
+                for file in "$dir"/LICENSE* "$dir"/LICENCE* "$dir"/COPYING* "$dir"/NOTICE*; do
+                  if [ -f "$file" ]; then
+                    printf "\n"
+                    cat "$file"
+                    found=yes
+                  fi
+                done
+                if [ -z "$found" ]; then missing="$missing $name"; fi
+              done < wasm-modules.txt
+            } > site/licenses-wasm.md
+            if [ -n "$missing" ]; then
+              echo "No license file found for:$missing"
+              exit 1
+            fi
+          '
+
+      - name: Pack the web app
+        run: |
+          tar --sort=name --mtime="@$(git log -1 --format=%ct)" \
+            --owner=0 --group=0 --numeric-owner -C site -cf - . \
+            | gzip -n > privatemode-chat.tar.gz
+          sha256sum privatemode-chat.tar.gz | tee privatemode-chat.tar.gz.sha256
+
+      - name: Check, lint and test the packed web app
+        run: |
+          mkdir packed
+          tar -xzf privatemode-chat.tar.gz -C packed
           nix build .#sdk.js -o sdk-js -L
           cp -r --no-preserve=mode sdk-js/share/dist sdk/js/dist
-          ln -s "$PWD/site/privatemode.wasm" sdk/wasm/privatemode.wasm
-          python3 -I - site > serve.log 2>&1 <<'EOF' &
+          ln -s "$PWD/packed/privatemode.wasm" sdk/wasm/privatemode.wasm
+          python3 -I - packed > serve.log 2>&1 <<'EOF' &
           import functools, http.server, mimetypes, os, sys
           mimetypes.add_type('application/wasm', '.wasm')
           class Handler(http.server.SimpleHTTPRequestHandler):
@@ -56,22 +99,34 @@ jobs:
             pnpm check
             pnpm lint
             pnpm exec playwright install chromium --with-deps
-            BASE_URL=http://127.0.0.1:4173 WEB_APP_DIR=../site \
+            BASE_URL=http://127.0.0.1:4173 WEB_APP_DIR=../packed \
               pnpm exec playwright test --reporter=list \
               --grep-invert "Model interaction"
           '
 
-      - name: Pack the web app
-        run: |
-          tar --sort=name --mtime="@$(git log -1 --format=%ct)" \
-            --owner=0 --group=0 --numeric-owner -C site -cf - . \
-            | gzip -n > privatemode-chat.tar.gz
-          sha256sum privatemode-chat.tar.gz | tee privatemode-chat.tar.gz.sha256
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: privatemode-chat
+          path: |
+            privatemode-chat.tar.gz
+            privatemode-chat.tar.gz.sha256
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: privatemode-chat
 
       - name: Publish the web app
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          sha256sum -c privatemode-chat.tar.gz.sha256
           gh release create "ppai-${GITHUB_SHA::12}" privatemode-chat.tar.gz privatemode-chat.tar.gz.sha256 \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
