@@ -14,21 +14,9 @@ const ANONYMOUS_CREDENTIAL = {
   value: 'placeholder',
 } as unknown as AuthCredential;
 
-const FNV_OFFSET_BASIS = BigInt('0xcbf29ce484222325');
-const FNV_PRIME = BigInt('0x100000001b3');
-const UINT64_MASK = BigInt('0xffffffffffffffff');
-
-function fingerprint(text: string): string {
-  let hash = FNV_OFFSET_BASIS;
-  for (const byte of new TextEncoder().encode(text)) {
-    hash = ((hash ^ BigInt(byte)) * FNV_PRIME) & UINT64_MASK;
-  }
-  return hash.toString(16).padStart(16, '0');
-}
-
 function authenticationFor(key: string | null): Authentication {
   return {
-    identity: key === null ? 'anonymous' : `apiKey:${fingerprint(key)}`,
+    identity: key === null ? 'anonymous' : `apiKey:${key}`,
     apiKey: key,
   };
 }
