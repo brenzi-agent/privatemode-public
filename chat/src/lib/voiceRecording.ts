@@ -40,8 +40,6 @@ export async function startVoiceRecording(): Promise<VoiceRecording> {
     const recorder = new MediaRecorder(stream, {
       audioBitsPerSecond: AUDIO_BITS_PER_SECOND,
     });
-    let limit: ReturnType<typeof setTimeout> | undefined;
-    let releaseScreen = () => {};
     let resolveFile: (file: globalThis.File) => void = () => {};
     const file = new Promise<globalThis.File>((resolve) => {
       resolveFile = resolve;
@@ -51,7 +49,7 @@ export async function startVoiceRecording(): Promise<VoiceRecording> {
     let finished = false;
     const startedAt = new Date();
 
-    const finish = () => {
+    function finish() {
       if (finished) return;
       finished = true;
       clearTimeout(limit);
@@ -61,11 +59,12 @@ export async function startVoiceRecording(): Promise<VoiceRecording> {
       const time = startedAt.toTimeString().slice(0, 8).replaceAll(':', '-');
       const name = `voice-recording-${time}.${type.split('/')[1]}`;
       resolveFile(new File(chunks, name, { type }));
-    };
-    const stop = () => {
+    }
+
+    function stop() {
       if (recorder.state !== 'inactive') recorder.stop();
       setTimeout(finish, STOP_TIMEOUT_MS);
-    };
+    }
 
     recorder.addEventListener('dataavailable', (event) => {
       chunks.push(event.data);
@@ -74,8 +73,8 @@ export async function startVoiceRecording(): Promise<VoiceRecording> {
     });
     recorder.addEventListener('stop', finish, { once: true });
     recorder.start(CHUNK_MS);
-    limit = setTimeout(stop, MAX_RECORDING_MS);
-    releaseScreen = keepScreenOn();
+    const limit = setTimeout(stop, MAX_RECORDING_MS);
+    const releaseScreen = keepScreenOn();
     return { file, stop };
   } catch (error) {
     release();
