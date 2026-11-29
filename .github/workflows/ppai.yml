@@ -23,6 +23,7 @@ jobs:
       - name: Build the web app and its WebAssembly module from source
         env:
           VITE_WASM_URL: /privatemode.wasm
+          VITE_SEARCH_MCP_URL: https://s.brenzi.ch/mcp
         run: |
           VITE_WASM_HASH="$(sed -n 's/^VITE_WASM_HASH=//p' chat/.env)" \
             ./scripts/build-web-app.sh --local
