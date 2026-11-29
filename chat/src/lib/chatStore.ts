@@ -6,6 +6,7 @@ import { deleteImages, loadImage, saveImage } from './imageStore';
 import type { ReasoningEffort } from './models';
 import { modelConfig } from './models';
 import { showToast } from './toastStore';
+import type { WebToolRequest } from './webSearch';
 
 export interface AttachedFile {
   name: string;
@@ -38,9 +39,27 @@ interface UserMessage extends MessageBase {
   attachedImages?: AttachedImage[];
 }
 
+export type ToolStepStatus =
+  | 'pending'
+  | 'running'
+  | 'done'
+  | 'declined'
+  | 'failed';
+
+export interface ToolStep {
+  id: string;
+  request: WebToolRequest;
+  status: ToolStepStatus;
+}
+
+export type ToolDecision = 'approve' | 'approveAll' | 'skip';
+
+export type WebSearchMode = 'ask' | 'approved';
+
 interface NonUserMessage extends MessageBase {
   role: 'assistant' | 'system';
   attachedImages?: never;
+  toolSteps?: ToolStep[];
 }
 
 export type Message = UserMessage | NonUserMessage;
@@ -59,6 +78,7 @@ export interface Chat {
   wordCount?: number;
   hasError?: boolean;
   modelId?: string;
+  webSearch?: WebSearchMode;
 }
 
 export function countWords(text: string): number {
@@ -78,7 +98,37 @@ export interface SendOptions {
   systemPrompt?: string;
   reasoningEffort?: ReasoningEffort;
   thinkingToggle?: { paramName: string; enabled: boolean };
+  tools?: ToolHarness;
   signal: AbortSignal;
+}
+
+export interface ToolHarness {
+  definitions: OpenAI.ChatCompletionTool[];
+  systemPrompt: string;
+  parse: (name: string, rawArguments: string) => WebToolRequest | null;
+  run: (request: WebToolRequest, signal: AbortSignal) => Promise<string>;
+}
+
+interface ToolCallDelta {
+  index: number;
+  id?: string;
+  function?: { name?: string; arguments?: string };
+}
+
+const MAX_TOOL_ROUNDS = 8;
+
+const TOOL_DECLINED =
+  'The user declined this tool call. Answer without web access.';
+
+function settleToolSteps(steps: ToolStep[]): ToolStep[] {
+  return steps.map(
+    (step): ToolStep =>
+      step.status === 'pending'
+        ? { ...step, status: 'declined' }
+        : step.status === 'running'
+          ? { ...step, status: 'failed' }
+          : step,
+  );
 }
 
 type ContentPart =
@@ -176,7 +226,11 @@ function createChatStore() {
             if (attachedImages && attachedImages.length > 0) {
               console.warn('Ignoring images attached to a non-user message.');
             }
-            return message;
+            if (!message.toolSteps) return message;
+            return {
+              ...message,
+              toolSteps: settleToolSteps(message.toolSteps),
+            };
           }
           return {
             ...msg,
@@ -235,6 +289,43 @@ function createChatStore() {
       }
       throw e;
     }
+  };
+
+  const pendingDecisions = new Map<string, (decision: ToolDecision) => void>();
+
+  const awaitDecision = (
+    stepId: string,
+    signal: AbortSignal,
+  ): Promise<ToolDecision> =>
+    new Promise((resolve, reject) => {
+      const abort = () => {
+        pendingDecisions.delete(stepId);
+        reject(new DOMException('Aborted', 'AbortError'));
+      };
+      if (signal.aborted) {
+        abort();
+        return;
+      }
+      signal.addEventListener('abort', abort, { once: true });
+      pendingDecisions.set(stepId, (decision) => {
+        signal.removeEventListener('abort', abort);
+        pendingDecisions.delete(stepId);
+        resolve(decision);
+      });
+    });
+
+  const setWebSearch = (chatId: string, mode: WebSearchMode | null) => {
+    update((chats) => {
+      const updated = chats.map((chat) => {
+        if (chat.id !== chatId) return chat;
+        const next: Chat = { ...chat };
+        if (mode === null) delete next.webSearch;
+        else next.webSearch = mode;
+        return next;
+      });
+      saveToStorage(updated);
+      return updated;
+    });
   };
 
   const saveCurrentChatId = (chatId: string | null) => {
@@ -431,6 +522,14 @@ function createChatStore() {
       });
     },
 
+    setWebSearch: (chatId: string, mode: WebSearchMode | null) => {
+      setWebSearch(chatId, mode);
+    },
+
+    decideToolStep: (stepId: string, decision: ToolDecision) => {
+      pendingDecisions.get(stepId)?.(decision);
+    },
+
     setChatError: (chatId: string, hasError: boolean) => {
       update((chats) => {
         const updated = chats.map((chat) => {
@@ -574,6 +673,7 @@ function createChatStore() {
         systemPrompt,
         reasoningEffort,
         thinkingToggle,
+        tools,
         signal,
       } = options;
 
@@ -628,24 +728,15 @@ function createChatStore() {
       let accumulatedContent = '';
       let accumulatedReasoning = '';
 
-      const writeMessage = (
-        content: string,
-        reasoning: string,
-        thoughtDurationMs?: number,
+      const updateAssistantMessage = (
+        change: (message: Message) => Message,
       ) => {
         update((chats) => {
           const updated = chats.map((chat) => {
             if (chat.id !== chatId) return chat;
-            const updatedMessages = chat.messages.map((m) => {
-              if (m.id !== assistantMessageId) return m;
-              const next: Message = { ...m, content };
-              if (reasoning) next.reasoning = reasoning;
-              else delete next.reasoning;
-              if (thoughtDurationMs !== undefined) {
-                next.thoughtDurationMs = thoughtDurationMs;
-              }
-              return next;
-            });
+            const updatedMessages = chat.messages.map((m) =>
+              m.id === assistantMessageId ? change(m) : m,
+            );
             return {
               ...chat,
               messages: updatedMessages,
@@ -658,45 +749,182 @@ function createChatStore() {
         });
       };
 
+      const writeMessage = (
+        content: string,
+        reasoning: string,
+        thoughtDurationMs?: number,
+      ) => {
+        updateAssistantMessage((m) => {
+          const next: Message = { ...m, content };
+          if (reasoning) next.reasoning = reasoning;
+          else delete next.reasoning;
+          if (thoughtDurationMs !== undefined) {
+            next.thoughtDurationMs = thoughtDurationMs;
+          }
+          return next;
+        });
+      };
+
+      const updateToolSteps = (change: (steps: ToolStep[]) => ToolStep[]) => {
+        updateAssistantMessage((m) =>
+          m.role === 'user'
+            ? m
+            : { ...m, toolSteps: change(m.toolSteps ?? []) },
+        );
+      };
+
+      const setStepStatus = (stepId: string, status: ToolStepStatus) => {
+        updateToolSteps((steps) =>
+          steps.map((step) =>
+            step.id === stepId ? { ...step, status } : step,
+          ),
+        );
+      };
+
+      let toolsOffered = false;
+      let stepsAdded = false;
+
+      const runToolCall = async (
+        harness: ToolHarness,
+        name: string,
+        rawArguments: string,
+      ): Promise<string> => {
+        if (!toolsOffered) return TOOL_DECLINED;
+        const request = harness.parse(name, rawArguments);
+        if (request === null) return `The call of ${name} was invalid.`;
+        const step: ToolStep = {
+          id: crypto.randomUUID(),
+          request,
+          status: 'pending',
+        };
+        updateToolSteps((steps) => [...steps, step]);
+        stepsAdded = true;
+        const mode = get({ subscribe }).find((c) => c.id === chatId)?.webSearch;
+        const decision =
+          mode === 'approved'
+            ? 'approve'
+            : await awaitDecision(step.id, signal);
+        if (decision === 'skip') {
+          toolsOffered = false;
+          setStepStatus(step.id, 'declined');
+          return TOOL_DECLINED;
+        }
+        if (decision === 'approveAll') setWebSearch(chatId, 'approved');
+        setStepStatus(step.id, 'running');
+        try {
+          const output = await harness.run(request, signal);
+          setStepStatus(step.id, 'done');
+          return output === '' ? 'No results.' : output;
+        } catch (error) {
+          if (signal.aborted) throw error;
+          setStepStatus(step.id, 'failed');
+          return `The tool failed: ${
+            error instanceof Error ? error.message : String(error)
+          }`;
+        }
+      };
+
       try {
         const chat = get({ subscribe }).find((c) => c.id === chatId);
         if (!chat) throw new Error(translate('error.chatNotFound'));
         const messagesToSend = chat.messages.filter(
           (m) => m.id !== assistantMessageId,
         );
-
-        const requestBody: PrivatemodeChatCompletionCreateParams = {
-          model: modelId,
-          messages: buildApiMessages(messagesToSend, systemPrompt),
-          stream: true,
-        };
-        if (reasoningEffort) {
-          requestBody.reasoning_effort = reasoningEffort;
-        }
-        if (thinkingToggle) {
-          requestBody.chat_template_kwargs = {
-            [thinkingToggle.paramName]: thinkingToggle.enabled,
-          };
-        }
+        toolsOffered = tools !== undefined && chat.webSearch !== undefined;
+        const apiMessages = buildApiMessages(
+          messagesToSend,
+          toolsOffered && tools
+            ? [systemPrompt, tools.systemPrompt].filter(Boolean).join('\n\n')
+            : systemPrompt,
+        );
 
         const UPDATE_THROTTLE_MS = 100;
         let lastUpdate = 0;
 
-        const stream = await client.chat.completions.create(requestBody, {
-          signal,
-        });
-        for await (const chunk of stream) {
-          const delta = chunk.choices[0]?.delta as
-            { content?: string | null; reasoning?: string | null } | undefined;
-          if (delta?.reasoning) accumulatedReasoning += delta.reasoning;
-          if (delta?.content) accumulatedContent += delta.content;
-          if (delta?.content || delta?.reasoning) {
-            const t = Date.now();
-            if (t - lastUpdate >= UPDATE_THROTTLE_MS) {
-              writeMessage(accumulatedContent, accumulatedReasoning);
-              lastUpdate = t;
+        for (let round = 0; ; round++) {
+          const offeredTools =
+            toolsOffered && round < MAX_TOOL_ROUNDS ? tools : undefined;
+          const requestBody: PrivatemodeChatCompletionCreateParams = {
+            model: modelId,
+            messages: apiMessages,
+            stream: true,
+          };
+          if (offeredTools) {
+            requestBody.tools = offeredTools.definitions;
+          }
+          if (reasoningEffort) {
+            requestBody.reasoning_effort = reasoningEffort;
+          }
+          if (thinkingToggle) {
+            requestBody.chat_template_kwargs = {
+              [thinkingToggle.paramName]: thinkingToggle.enabled,
+            };
+          }
+
+          const stream = await client.chat.completions.create(requestBody, {
+            signal,
+          });
+          const calls: { id: string; name: string; arguments: string }[] = [];
+          let roundContent = '';
+          for await (const chunk of stream) {
+            const delta = chunk.choices[0]?.delta as
+              | {
+                  content?: string | null;
+                  reasoning?: string | null;
+                  tool_calls?: ToolCallDelta[];
+                }
+              | undefined;
+            if (delta?.reasoning) accumulatedReasoning += delta.reasoning;
+            if (delta?.content) {
+              accumulatedContent += delta.content;
+              roundContent += delta.content;
+            }
+            for (const part of delta?.tool_calls ?? []) {
+              const call = (calls[part.index] ??= {
+                id: '',
+                name: '',
+                arguments: '',
+              });
+              if (part.id) call.id = part.id;
+              if (part.function?.name) call.name += part.function.name;
+              if (part.function?.arguments) {
+                call.arguments += part.function.arguments;
+              }
+            }
+            if (delta?.content || delta?.reasoning) {
+              const t = Date.now();
+              if (t - lastUpdate >= UPDATE_THROTTLE_MS) {
+                writeMessage(accumulatedContent, accumulatedReasoning);
+                lastUpdate = t;
+              }
             }
           }
+
+          const toolCalls = calls
+            .filter((call) => call !== undefined)
+            .map((call) => ({
+              id: call.id || crypto.randomUUID(),
+              type: 'function' as const,
+              function: { name: call.name, arguments: call.arguments },
+            }));
+          if (!offeredTools || toolCalls.length === 0) break;
+          apiMessages.push({
+            role: 'assistant',
+            content: roundContent === '' ? null : roundContent,
+            tool_calls: toolCalls,
+          });
+          for (const call of toolCalls) {
+            apiMessages.push({
+              role: 'tool',
+              tool_call_id: call.id,
+              content: await runToolCall(
+                offeredTools,
+                call.function.name,
+                call.function.arguments,
+              ),
+            });
+          }
+          if (roundContent !== '') accumulatedContent += '\n\n';
         }
 
         const thoughtDurationMs =
@@ -704,7 +932,7 @@ function createChatStore() {
             ? Date.now() - startedAt
             : undefined;
         writeMessage(
-          accumulatedContent,
+          accumulatedContent.trimEnd(),
           accumulatedReasoning,
           thoughtDurationMs,
         );
@@ -753,6 +981,9 @@ function createChatStore() {
         });
         throw error;
       } finally {
+        if (stepsAdded) {
+          updateToolSteps(settleToolSteps);
+        }
         update((chats) =>
           chats.map((c) =>
             c.id === chatId ? { ...c, isStreaming: false } : c,

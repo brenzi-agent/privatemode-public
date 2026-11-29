@@ -47,6 +47,11 @@ Optionally, these environment variables can be specified:
 - `VITE_PRIVATEMODE_MANIFEST_BASE64`: Override the manifest used for
   verification so it is not fetched from the CDN. Set this to the
   base64-encoded manifest bytes.
+- `VITE_SEARCH_MCP_URL`: Offer web search through this
+  [mcp-searxng](https://github.com/ihor-sokoliuk/mcp-searxng) server, for
+  example `https://search.example.com/mcp`. Its access token is entered
+  under Settings and kept in the browser; each search and page read waits
+  for the user's approval.
 
 ### Running against a custom Privatemode deployment
 

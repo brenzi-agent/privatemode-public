@@ -5,6 +5,12 @@ import { join } from 'node:path';
 import { modelConfig } from '../src/lib/models';
 import * as web from './helpers/web';
 
+function settingsSection(page: Page, heading: string) {
+  return page.locator('section', {
+    has: page.getByRole('heading', { name: heading, exact: true }),
+  });
+}
+
 async function storedChatCount(page: Page): Promise<number> {
   return page.evaluate(() => {
     const stored = localStorage.getItem('privatemode_chats');
@@ -762,8 +768,9 @@ test.describe('API key', () => {
   test('should save an API key and remove it in every tab', async ({
     page,
   }) => {
-    await page.getByLabel('API key', { exact: true }).fill('  pm-test-1234 ');
-    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    const apiKeySection = settingsSection(page, 'API key');
+    await apiKeySection.getByLabel('API key').fill('  pm-test-1234 ');
+    await apiKeySection.getByRole('button', { name: 'Save' }).click();
     const updateLink = page.getByRole('link', { name: 'Update your API key' });
     await expect(updateLink).toBeVisible({ timeout: 60000 });
     await expect(page.getByText('…1234', { exact: true })).toBeVisible();
@@ -789,5 +796,131 @@ test.describe('API key', () => {
     await expect(otherTab.getByText('Guest chat', { exact: true })).toBeVisible(
       { timeout: 60000 },
     );
+  });
+});
+
+test.describe('Web search', () => {
+  test.beforeEach(async ({ page }) => {
+    await web.resetApp(page);
+  });
+
+  test('should keep the search token in this browser and need an API key', async ({
+    page,
+  }) => {
+    await page.locator('a[href="/settings"]').click();
+    const section = settingsSection(page, 'Web search');
+    await section.getByLabel('Search access token').fill(' search-token ');
+    await section.getByRole('button', { name: 'Save' }).click();
+    await expect(
+      section.getByText('An access token is saved in this browser.'),
+    ).toBeVisible();
+    expect(
+      await page.evaluate(() =>
+        localStorage.getItem('privatemode_search_token'),
+      ),
+    ).toBe('search-token');
+
+    await page.locator('.back-btn').click();
+    await web.waitForAppReady(page);
+    await expect(
+      page.getByRole('button', { name: 'Turn on web search for this chat' }),
+    ).toHaveCount(0);
+
+    await page.locator('a[href="/settings"]').click();
+    await section.getByRole('button', { name: 'Remove access token' }).click();
+    expect(
+      await page.evaluate(() =>
+        localStorage.getItem('privatemode_search_token'),
+      ),
+    ).toBeNull();
+  });
+
+  test('should show the full query and address of each web access', async ({
+    page,
+  }) => {
+    const query =
+      'privatemode confidential computing "attestation" site:example.org ' +
+      'a deliberately long query that has to stay complete on the screen';
+    const url =
+      'https://example.org/a/very/long/path/that/must/not/be/cut?with=query&and=more#fragment';
+    const chat = web.createTestChat({
+      messages: [
+        {
+          id: crypto.randomUUID(),
+          role: 'assistant',
+          content: 'Answer',
+          timestamp: Date.now(),
+          toolSteps: [
+            {
+              id: crypto.randomUUID(),
+              request: {
+                tool: 'searxng_web_search',
+                query,
+                timeRange: 'week',
+              },
+              status: 'done',
+            },
+            {
+              id: crypto.randomUUID(),
+              request: { tool: 'web_url_read', url },
+              status: 'declined',
+            },
+          ],
+        },
+      ],
+    });
+    await web.injectTestChat(page, chat);
+    await page.reload();
+    await web.waitForAppReady(page);
+    await page
+      .locator('.chat-item-wrapper')
+      .filter({ hasText: 'Test Chat' })
+      .click();
+
+    const steps = page.getByRole('list', { name: 'Web access' });
+    await expect(steps.getByText(query, { exact: true })).toBeVisible();
+    await expect(steps.getByText(url, { exact: true })).toBeVisible();
+    await expect(steps.getByText('Time range: week')).toBeVisible();
+    await expect(steps.getByText('Done', { exact: true })).toBeVisible();
+    await expect(steps.getByText('Skipped', { exact: true })).toBeVisible();
+  });
+
+  test('should settle unanswered web accesses after a reload', async ({
+    page,
+  }) => {
+    const chat = web.createTestChat({
+      messages: [
+        {
+          id: crypto.randomUUID(),
+          role: 'assistant',
+          content: '',
+          timestamp: Date.now(),
+          toolSteps: [
+            {
+              id: crypto.randomUUID(),
+              request: { tool: 'searxng_web_search', query: 'pending query' },
+              status: 'pending',
+            },
+            {
+              id: crypto.randomUUID(),
+              request: { tool: 'web_url_read', url: 'https://example.org/' },
+              status: 'running',
+            },
+          ],
+        },
+      ],
+    });
+    await web.injectTestChat(page, chat);
+    await page.reload();
+    await web.waitForAppReady(page);
+    await page
+      .locator('.chat-item-wrapper')
+      .filter({ hasText: 'Test Chat' })
+      .click();
+
+    const steps = page.getByRole('list', { name: 'Web access' });
+    await expect(steps.getByText('Skipped', { exact: true })).toBeVisible();
+    await expect(steps.getByText('Failed', { exact: true })).toBeVisible();
+    await expect(steps.getByRole('button', { name: 'Approve' })).toHaveCount(0);
   });
 });

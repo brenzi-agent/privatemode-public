@@ -8,6 +8,12 @@
   import { localePreference, t, type LocalePreference } from '#lib/i18n.js';
   import { apiKey, saveApiKey, removeApiKey } from '#lib/authStore.js';
   import {
+    SEARCH_MCP_URL,
+    removeSearchToken,
+    saveSearchToken,
+    searchToken,
+  } from '#lib/searchStore.js';
+  import {
     models as modelsStore,
     modelsError,
     modelsLoaded,
@@ -21,8 +27,21 @@
   import type { TranscriptionModelID } from '#lib/transcriptionStore.js';
   import { onMount } from 'svelte';
 
+  interface SecretField {
+    label: string;
+    placeholder: string;
+    activeText: string;
+    removeLabel: string;
+    saved: boolean;
+    input: { value: string };
+    onSave: () => void;
+    onRemove: () => void;
+  }
+
   let showDeleteConfirm = $state(false);
-  let apiKeyInput = $state('');
+  const apiKeyInput = $state({ value: '' });
+  const searchTokenInput = $state({ value: '' });
+  const searchHost = SEARCH_MCP_URL === '' ? '' : new URL(SEARCH_MCP_URL).host;
   let currentTheme = $state<ThemePreference>('system');
   let currentLocalePreference = $state<LocalePreference>('system');
   let currentTranscriptionModel =
@@ -91,11 +110,15 @@
     );
   }
 
-  function handleSaveApiKey(event: SubmitEvent) {
-    event.preventDefault();
-    saveApiKey(apiKeyInput);
-    apiKeyInput = '';
+  function handleSaveApiKey() {
+    saveApiKey(apiKeyInput.value);
+    apiKeyInput.value = '';
     goto(resolve('/'));
+  }
+
+  function handleSaveSearchToken() {
+    saveSearchToken(searchTokenInput.value);
+    searchTokenInput.value = '';
   }
 
   function handleDeleteAllChats() {
@@ -108,6 +131,43 @@
     goto(resolve('/'));
   }
 </script>
+
+{#snippet secretField(field: SecretField)}
+  {#if field.saved}
+    <p class="api-key-active">{field.activeText}</p>
+    <button
+      onclick={field.onRemove}
+      class="cancel-btn"
+    >
+      {field.removeLabel}
+    </button>
+  {:else}
+    <form
+      class="api-key-form"
+      onsubmit={(event) => {
+        event.preventDefault();
+        field.onSave();
+      }}
+    >
+      <input
+        class="api-key-input"
+        type="password"
+        autocomplete="off"
+        spellcheck="false"
+        aria-label={field.label}
+        placeholder={field.placeholder}
+        bind:value={field.input.value}
+      />
+      <button
+        class="theme-option api-key-save"
+        type="submit"
+        disabled={field.input.value.trim() === ''}
+      >
+        {$t('settings.apiKeySave')}
+      </button>
+    </form>
+  {/if}
+{/snippet}
 
 <div class="settings-container">
   <div class="settings-header">
@@ -132,40 +192,39 @@
           rel="noopener noreferrer">{$t('settings.apiKeyCreate')}</a
         >
       </p>
-      {#if $apiKey !== null}
-        <p class="api-key-active">
-          {$t('settings.apiKeyActive', { suffix: $apiKey.slice(-4) })}
-        </p>
-        <button
-          onclick={removeApiKey}
-          class="cancel-btn"
-        >
-          {$t('settings.apiKeyRemove')}
-        </button>
-      {:else}
-        <form
-          class="api-key-form"
-          onsubmit={handleSaveApiKey}
-        >
-          <input
-            class="api-key-input"
-            type="password"
-            autocomplete="off"
-            spellcheck="false"
-            aria-label={$t('settings.apiKey')}
-            placeholder={$t('settings.apiKeyPlaceholder')}
-            bind:value={apiKeyInput}
-          />
-          <button
-            class="theme-option api-key-save"
-            type="submit"
-            disabled={apiKeyInput.trim() === ''}
-          >
-            {$t('settings.apiKeySave')}
-          </button>
-        </form>
-      {/if}
+      {@render secretField({
+        label: $t('settings.apiKey'),
+        placeholder: $t('settings.apiKeyPlaceholder'),
+        activeText:
+          $apiKey === null
+            ? ''
+            : $t('settings.apiKeyActive', { suffix: $apiKey.slice(-4) }),
+        removeLabel: $t('settings.apiKeyRemove'),
+        saved: $apiKey !== null,
+        input: apiKeyInput,
+        onSave: handleSaveApiKey,
+        onRemove: removeApiKey,
+      })}
     </section>
+
+    {#if searchHost !== ''}
+      <section class="setting-section">
+        <h2>{$t('settings.webSearch')}</h2>
+        <p class="setting-description">
+          {$t('settings.webSearchDescription', { host: searchHost })}
+        </p>
+        {@render secretField({
+          label: $t('settings.webSearchToken'),
+          placeholder: $t('settings.webSearchTokenPlaceholder'),
+          activeText: $t('settings.webSearchTokenActive'),
+          removeLabel: $t('settings.webSearchTokenRemove'),
+          saved: $searchToken !== null,
+          input: searchTokenInput,
+          onSave: handleSaveSearchToken,
+          onRemove: removeSearchToken,
+        })}
+      </section>
+    {/if}
 
     <section class="setting-section">
       <h2>{$t('settings.appearance')}</h2>

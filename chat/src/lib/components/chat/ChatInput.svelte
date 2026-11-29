@@ -19,6 +19,13 @@
   import ChatErrorBanner from './ChatErrorBanner.svelte';
   import TokenIndicator from './TokenIndicator.svelte';
   import ThinkingToggle from './ThinkingToggle.svelte';
+  import WebSearchToggle from './WebSearchToggle.svelte';
+  import { webSearchAvailable } from '#lib/searchStore.js';
+  import {
+    WEB_SEARCH_TOOLS,
+    parseWebToolCall,
+    runWebTool,
+  } from '#lib/webSearch.js';
   import { chatStore } from '#lib/chatStore.js';
   import type { AttachedFile, AttachedImage, Message } from '#lib/chatStore.js';
   import { countWords } from '#lib/chatStore.js';
@@ -117,6 +124,7 @@
     ? $chatStore.find((c) => c.id === currentChatId)
     : null;
   $: activeModel = currentChat?.modelId ?? selectedModel;
+  $: webSearchOn = currentChat?.webSearch !== undefined;
   $: chatHasError = currentChat?.hasError ?? false;
   $: chatModelUnavailable =
     $modelsLoaded &&
@@ -295,6 +303,16 @@
           shouldSendThinkingToggle && thinkingToggleParam
             ? { paramName: thinkingToggleParam, enabled: activeThinkingEnabled }
             : undefined,
+        tools: $webSearchAvailable
+          ? {
+              definitions: WEB_SEARCH_TOOLS,
+              systemPrompt: $t('webSearch.systemPrompt', {
+                date: new Date().toISOString().slice(0, 10),
+              }),
+              parse: parseWebToolCall,
+              run: runWebTool,
+            }
+          : undefined,
         signal: abortController.signal,
       });
     } catch (error) {
@@ -311,6 +329,15 @@
       abortController = null;
       setTimeout(() => textarea?.focus(), 0);
     }
+  }
+
+  function toggleWebSearch() {
+    let chatId = currentChatId;
+    if (!chatId) {
+      chatId = chatStore.createChat();
+      onChatCreated(chatId);
+    }
+    chatStore.setWebSearch(chatId, webSearchOn ? null : 'ask');
   }
 
   function stopGeneration() {
@@ -705,6 +732,13 @@
             active={thinkingButtonActive}
             disabled={isGenerating}
             onToggle={toggleThinking}
+          />
+        {/if}
+        {#if $webSearchAvailable}
+          <WebSearchToggle
+            active={webSearchOn}
+            disabled={isGenerating}
+            onToggle={toggleWebSearch}
           />
         {/if}
       </div>

@@ -4,6 +4,7 @@
   import FileChip from './FileChip.svelte';
   import ImageChip from './ImageChip.svelte';
   import ThoughtBlock from './ThoughtBlock.svelte';
+  import ToolSteps from './ToolSteps.svelte';
   import type { Message, AttachedFile, AttachedImage } from '#lib/chatStore.js';
   import { t } from '#lib/i18n.js';
 
@@ -15,6 +16,9 @@
   export let logo: string;
   export let onPreviewImage: (image: AttachedImage) => void;
   export let onPreviewTranscription: (file: AttachedFile) => void;
+
+  $: toolSteps = message.role === 'user' ? [] : (message.toolSteps ?? []);
+  $: awaitingApproval = toolSteps.some((step) => step.status === 'pending');
 </script>
 
 <div
@@ -63,7 +67,7 @@
         {/if}
       </div>
     {/if}
-    {#if isLastStreaming && !message.content && !message.reasoning}
+    {#if isLastStreaming && !message.content && !message.reasoning && !awaitingApproval}
       <div
         class="loading-indicator"
         role="status"
@@ -82,6 +86,9 @@
         isStreaming={isLastStreaming}
         thoughtDurationMs={message.thoughtDurationMs}
       />
+    {/if}
+    {#if toolSteps.length > 0}
+      <ToolSteps steps={toolSteps} />
     {/if}
     {#if message.content}
       <div class="message-content">

@@ -1,0 +1,161 @@
+<script lang="ts">
+  import { FileText, Search } from 'lucide-svelte';
+  import { chatStore } from '#lib/chatStore.js';
+  import type { ToolStep, ToolStepStatus } from '#lib/chatStore.js';
+  import { t } from '#lib/i18n.js';
+  import type { TranslationKey } from '#lib/locales/en.js';
+
+  let { steps }: { steps: ToolStep[] } = $props();
+
+  const STATUS_LABELS: Record<ToolStepStatus, TranslationKey> = {
+    pending: 'webSearch.pending',
+    running: 'webSearch.running',
+    done: 'webSearch.done',
+    declined: 'webSearch.declined',
+    failed: 'webSearch.failed',
+  };
+</script>
+
+<ul
+  class="tool-steps"
+  aria-label={$t('webSearch.steps')}
+>
+  {#each steps as step (step.id)}
+    <li
+      class="tool-step"
+      data-status={step.status}
+    >
+      <div class="tool-step-header">
+        {#if step.request.tool === 'searxng_web_search'}
+          <Search
+            size={14}
+            aria-hidden="true"
+          />
+          <span class="tool-step-kind">{$t('webSearch.search')}</span>
+        {:else}
+          <FileText
+            size={14}
+            aria-hidden="true"
+          />
+          <span class="tool-step-kind">{$t('webSearch.read')}</span>
+        {/if}
+        <span class="tool-step-status">{$t(STATUS_LABELS[step.status])}</span>
+      </div>
+      {#if step.request.tool === 'searxng_web_search'}
+        <p class="tool-step-target">{step.request.query}</p>
+        {#if step.request.timeRange}
+          <p class="tool-step-option">
+            {$t('webSearch.timeRange', { value: step.request.timeRange })}
+          </p>
+        {/if}
+        {#if step.request.language}
+          <p class="tool-step-option">
+            {$t('webSearch.language', { value: step.request.language })}
+          </p>
+        {/if}
+      {:else}
+        <p class="tool-step-target">{step.request.url}</p>
+      {/if}
+      {#if step.status === 'pending'}
+        <div class="tool-step-actions">
+          <button
+            type="button"
+            class="approve"
+            onclick={() => chatStore.decideToolStep(step.id, 'approve')}
+          >
+            {$t('webSearch.approve')}
+          </button>
+          <button
+            type="button"
+            onclick={() => chatStore.decideToolStep(step.id, 'approveAll')}
+          >
+            {$t('webSearch.approveAll')}
+          </button>
+          <button
+            type="button"
+            onclick={() => chatStore.decideToolStep(step.id, 'skip')}
+          >
+            {$t('webSearch.skip')}
+          </button>
+        </div>
+      {/if}
+    </li>
+  {/each}
+</ul>
+
+<style>
+  .tool-steps {
+    list-style: none;
+    margin: 0 0 0.75rem 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .tool-step {
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    padding: 0.5rem 0.75rem;
+    font-size: 0.875rem;
+  }
+
+  .tool-step[data-status='pending'] {
+    border-color: var(--color-accent);
+  }
+
+  .tool-step-header {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    color: var(--color-text-secondary);
+  }
+
+  .tool-step-kind {
+    font-weight: 500;
+    color: var(--color-text-primary);
+  }
+
+  .tool-step-status {
+    margin-left: auto;
+  }
+
+  .tool-step-target {
+    margin: 0.375rem 0 0 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-family: ui-monospace, monospace;
+    color: var(--color-text-primary);
+  }
+
+  .tool-step-option {
+    margin: 0.25rem 0 0 0;
+    color: var(--color-text-secondary);
+  }
+
+  .tool-step-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+  }
+
+  .tool-step-actions button {
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    padding: 0.25rem 0.75rem;
+    background: var(--color-bg-surface);
+    color: var(--color-text-primary);
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .tool-step-actions button.approve {
+    border-color: var(--color-accent);
+    color: var(--color-accent);
+  }
+
+  .tool-step-actions button:hover {
+    border-color: var(--color-accent);
+  }
+</style>

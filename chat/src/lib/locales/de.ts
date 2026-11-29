@@ -77,6 +77,14 @@ export const de: Record<TranslationKey, string> = {
   'settings.apiKeyActive':
     'Der API-Schlüssel mit der Endung {suffix} ist aktiv.',
   'settings.apiKeyRemove': 'API-Schlüssel entfernen',
+  'settings.webSearch': 'Websuche',
+  'settings.webSearchDescription':
+    'Ist die Websuche in einem Chat aktiv, kann das Modell nach deiner Freigabe im Web suchen und Seiten lesen. Jede Suchanfrage und jede Seitenadresse geht im Klartext von diesem Browser an {host} und von dort an Suchmaschinen und Websites. Das Zugriffstoken von {host} wird nur in diesem Browser gespeichert.',
+  'settings.webSearchToken': 'Zugriffstoken der Suche',
+  'settings.webSearchTokenPlaceholder': 'Zugriffstoken einfügen',
+  'settings.webSearchTokenActive':
+    'Ein Zugriffstoken ist in diesem Browser gespeichert.',
+  'settings.webSearchTokenRemove': 'Zugriffstoken entfernen',
   'settings.dangerZone': 'Gefahrenzone',
   'settings.dangerDescription': 'Alle Unterhaltungen dauerhaft löschen',
   'settings.deleteAllChats': 'Alle Chats löschen',
@@ -119,6 +127,23 @@ export const de: Record<TranslationKey, string> = {
     '(Erweiterten) Denkmodus {action}. Dadurch kann das Modell die Anfrage vor der Antwort gründlicher durchdenken',
   'chat.enable': 'aktivieren',
   'chat.disable': 'deaktivieren',
+  'chat.webSearchOn': 'Die Websuche ist in diesem Chat aktiv. Ausschalten',
+  'chat.webSearchOff': 'Websuche für diesen Chat einschalten',
+  'webSearch.systemPrompt':
+    'Du kannst mit searxng_web_search im Web suchen und mit web_url_read Webseiten lesen. Der Benutzer gibt jeden Aufruf frei. Nutze sie nur, wenn die Anfrage aktuelle oder externe Informationen braucht, und nenne die URLs, die du verwendet hast. Heute ist der {date}.',
+  'webSearch.steps': 'Webzugriffe',
+  'webSearch.search': 'Suche',
+  'webSearch.read': 'Seite lesen',
+  'webSearch.timeRange': 'Zeitraum: {value}',
+  'webSearch.language': 'Sprache: {value}',
+  'webSearch.pending': 'Wartet auf deine Freigabe',
+  'webSearch.running': 'Läuft',
+  'webSearch.done': 'Erledigt',
+  'webSearch.declined': 'Übersprungen',
+  'webSearch.failed': 'Fehlgeschlagen',
+  'webSearch.approve': 'Freigeben',
+  'webSearch.approveAll': 'Alle in diesem Chat freigeben',
+  'webSearch.skip': 'Ohne Suche antworten',
   'chat.modelUnavailable':
     'Das in diesem Chat verwendete Modell ({model}) ist nicht mehr verfügbar.',
   'chat.unusable':
