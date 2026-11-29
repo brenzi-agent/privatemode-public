@@ -1204,30 +1204,35 @@ test.describe('Invite link', () => {
   });
 });
 
-test.describe('Composer on a phone', () => {
-  test.use({ viewport: { width: 360, height: 740 } });
+for (const viewport of [
+  { width: 360, height: 740 },
+  { width: 820, height: 1180 },
+]) {
+  test.describe(`Composer ${viewport.width} pixels wide`, () => {
+    test.use({ viewport });
 
-  test('should keep every control inside the composer with five controls on the left', async ({
-    page,
-  }) => {
-    await web.resetApp(page);
-    await page.locator('.left-buttons').evaluate((controls) => {
-      const control = controls.querySelector('button')!;
-      for (let i = 0; i < 3; i++) controls.append(control.cloneNode(true));
+    test('should keep every control inside the composer with five controls on the left', async ({
+      page,
+    }) => {
+      await web.resetApp(page);
+      await page.locator('.left-buttons').evaluate((controls) => {
+        const control = controls.querySelector('button')!;
+        for (let i = 0; i < 3; i++) controls.append(control.cloneNode(true));
+      });
+      await expect(page.locator('.left-buttons button')).toHaveCount(5);
+      const composer = await page.locator('.chat-input-wrapper').boundingBox();
+      const composerEnd = composer!.x + composer!.width;
+      const controlEnds = await page
+        .locator('.button-row button')
+        .evaluateAll((buttons) =>
+          buttons.map((button) => button.getBoundingClientRect().right),
+        );
+
+      expect(
+        Math.max(...controlEnds),
+        `controls end at ${controlEnds.join(', ')}, composer at ${composerEnd}`,
+      ).toBeLessThanOrEqual(composerEnd);
+      expect(composerEnd).toBeLessThanOrEqual(viewport.width);
     });
-    await expect(page.locator('.left-buttons button')).toHaveCount(5);
-    const composer = await page.locator('.chat-input-wrapper').boundingBox();
-    const composerEnd = composer!.x + composer!.width;
-    const controlEnds = await page
-      .locator('.button-row button')
-      .evaluateAll((buttons) =>
-        buttons.map((button) => button.getBoundingClientRect().right),
-      );
-
-    expect(
-      Math.max(...controlEnds),
-      `controls end at ${controlEnds.join(', ')}, composer at ${composerEnd}`,
-    ).toBeLessThanOrEqual(composerEnd);
-    expect(composerEnd).toBeLessThanOrEqual(360);
   });
-});
+}

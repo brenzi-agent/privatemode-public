@@ -1,5 +1,7 @@
 const MAX_RECORDING_MS = 3600 * 1000;
 const CHUNK_MS = 1000;
+const STOP_TIMEOUT_MS = 2000;
+const AUDIO_BITS_PER_SECOND = 32_000;
 
 export interface VoiceRecording {
   file: Promise<globalThis.File>;
@@ -12,32 +14,37 @@ export async function startVoiceRecording(): Promise<VoiceRecording> {
     for (const track of stream.getTracks()) track.stop();
   };
   try {
-    const recorder = new MediaRecorder(stream);
+    const recorder = new MediaRecorder(stream, {
+      audioBitsPerSecond: AUDIO_BITS_PER_SECOND,
+    });
     const chunks: Blob[] = [];
     recorder.addEventListener('dataavailable', (event) =>
       chunks.push(event.data),
     );
     const startedAt = new Date();
     recorder.start(CHUNK_MS);
+
+    let resolveFile: (file: globalThis.File) => void = () => {};
+    const file = new Promise<globalThis.File>((resolve) => {
+      resolveFile = resolve;
+    });
+    let finished = false;
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(limit);
+      release();
+      const type = recorder.mimeType.split(';')[0] || 'audio/webm';
+      const time = startedAt.toTimeString().slice(0, 8).replaceAll(':', '-');
+      const name = `voice-recording-${time}.${type.split('/')[1]}`;
+      resolveFile(new File(chunks, name, { type }));
+    };
     const stop = () => {
       if (recorder.state !== 'inactive') recorder.stop();
-      release();
+      setTimeout(finish, STOP_TIMEOUT_MS);
     };
+    recorder.addEventListener('stop', finish, { once: true });
     const limit = setTimeout(stop, MAX_RECORDING_MS);
-    const file = new Promise<globalThis.File>((resolve) =>
-      recorder.addEventListener(
-        'stop',
-        () => {
-          clearTimeout(limit);
-          release();
-          const type = recorder.mimeType.split(';')[0] || 'audio/webm';
-          const time = startedAt.toTimeString().slice(0, 8).replaceAll(':', '-');
-          const name = `voice-recording-${time}.${type.split('/')[1]}`;
-          resolve(new File(chunks, name, { type }));
-        },
-        { once: true },
-      ),
-    );
     return { file, stop };
   } catch (error) {
     release();

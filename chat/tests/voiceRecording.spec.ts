@@ -24,7 +24,7 @@ test.afterEach(() => {
 
 function installMicrophone(
   mimeType: string,
-  failure?: 'constructor' | 'start',
+  failure?: 'constructor' | 'start' | 'silentStop',
 ): Microphone {
   const microphone: Microphone = { stopped: false };
   const stream = {
@@ -48,6 +48,7 @@ function installMicrophone(
     stop() {
       if (this.state === 'inactive') throw new Error('already inactive');
       this.state = 'inactive';
+      if (failure === 'silentStop') return;
       setTimeout(() => {
         this.dispatchEvent(
           Object.assign(new Event('dataavailable'), {
@@ -75,12 +76,23 @@ test('voice recordings return an audio file and release the microphone', async (
   expect(microphone.stopped).toBe(false);
 
   recording.stop();
-  expect(microphone.stopped).toBe(true);
   const file = await recording.file;
 
+  expect(microphone.stopped).toBe(true);
   expect(file.name).toMatch(/^voice-recording-\d{2}-\d{2}-\d{2}\.webm$/);
   expect(file.type).toBe('audio/webm');
   expect(await file.text()).toBe('voice');
+});
+
+test('voice recordings finish when the recorder never reports its stop', async () => {
+  const microphone = installMicrophone('audio/mp4', 'silentStop');
+  const recording = await startVoiceRecording();
+
+  recording.stop();
+  const file = await recording.file;
+
+  expect(microphone.stopped).toBe(true);
+  expect(file.type).toBe('audio/mp4');
 });
 
 test('voice recordings name the file by the recorded format', async () => {

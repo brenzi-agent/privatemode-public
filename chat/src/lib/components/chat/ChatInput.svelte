@@ -75,8 +75,11 @@
   let abortController: AbortController | null = null;
   let fileInput: HTMLInputElement;
   let imageInput: HTMLInputElement;
-  let canTakePhotos = false;
-  let canRecordVoice = false;
+  const coarsePointer = window.matchMedia('(pointer: coarse)').matches;
+  const canRecordVoice =
+    typeof MediaRecorder !== 'undefined' &&
+    typeof navigator.mediaDevices?.getUserMedia === 'function';
+  let recordingVoice = false;
   let isUploadingDocuments = false;
   let audioUploads = 0;
   let attachedFiles: AttachedFile[] = [];
@@ -88,10 +91,6 @@
 
   onMount(() => {
     mounted = true;
-    canTakePhotos = window.matchMedia('(pointer: coarse)').matches;
-    canRecordVoice =
-      typeof MediaRecorder !== 'undefined' &&
-      navigator.mediaDevices !== undefined;
     const handleBeforeUnload = () => {
       abortController?.abort();
     };
@@ -177,6 +176,7 @@
     !anonymousBlocked &&
     !chatDisabled &&
     !isUploading &&
+    !recordingVoice &&
     !!privatemodeAIClient;
   $: supportsFileUploads = activeModel
     ? (modelConfig[activeModel]?.supportsFileUploads ?? false)
@@ -367,6 +367,20 @@
         ? { href: resolve('/settings'), label: $t('error.updateApiKey') }
         : undefined,
     });
+  }
+
+  function showRecordingError(error: unknown) {
+    const name = error instanceof DOMException ? error.name : '';
+    showErrorToast(
+      name === 'NotAllowedError'
+        ? $t('error.microphoneBlocked')
+        : name === 'NotFoundError'
+          ? $t('error.microphoneMissing')
+          : $t('error.recordVoice', {
+              error:
+                error instanceof Error ? error.message : $t('error.unknown'),
+            }),
+    );
   }
 
   function readImageFile(file: globalThis.File, fallbackName?: string) {
@@ -623,7 +637,7 @@
         onchange={handleFileSelect}
         style="display: none;"
       />
-      {#if canTakePhotos}
+      {#if coarsePointer}
         <input
           type="file"
           accept={SUPPORTED_IMAGE_TYPES.join(',')}
@@ -673,19 +687,13 @@
                 isUploadingAudio ||
                 !supportsFileUploads ||
                 !selectedTranscriptionModel}
+              bind:active={recordingVoice}
               onRecorded={(file) => uploadAudioFiles([file])}
-              onError={(error) =>
-                showErrorToast(
-                  $t('error.recordVoice', {
-                    error:
-                      error instanceof Error
-                        ? error.message
-                        : $t('error.unknown'),
-                  }),
-                )}
+              onDiscarded={() => showToast($t('chat.recordingDiscarded'))}
+              onError={showRecordingError}
             />
           {/if}
-          {#if supportsVision && canTakePhotos}
+          {#if supportsVision && coarsePointer}
             <Tooltip text={imageButtonTitle}>
               <button
                 class="attach-button"
@@ -743,7 +751,9 @@
               ? $t('chat.signInContinue')
               : wouldExceedLimit
                 ? $t('chat.tokenLimit')
-                : $t('chat.sendMessage')}
+                : recordingVoice
+                  ? $t('chat.stopRecordingFirst')
+                  : $t('chat.sendMessage')}
           >
             <button
               class="send-button"
@@ -859,7 +869,7 @@
     cursor: pointer;
   }
 
-  .guest-attach {
+  .left-buttons .guest-attach {
     gap: 0.375rem;
   }
 
@@ -872,8 +882,9 @@
 
   .left-buttons {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 0.5rem;
+    gap: 0.25rem 0.5rem;
   }
 
   .right-buttons {
@@ -883,7 +894,7 @@
     margin-left: auto;
   }
 
-  .attach-button {
+  .left-buttons :global(.attach-button) {
     background: none;
     border: none;
     cursor: pointer;
@@ -897,13 +908,19 @@
     height: 32px;
   }
 
-  .attach-button:hover {
+  .left-buttons :global(.attach-button:hover) {
     color: var(--color-text-primary);
   }
 
-  .attach-button:disabled {
+  .left-buttons :global(.attach-button:disabled) {
     opacity: 0.5;
     cursor: not-allowed;
+  }
+
+  .left-buttons :global(.attach-button.recording),
+  .left-buttons :global(.attach-button.recording:hover) {
+    color: var(--color-danger-text);
+    font-variant-numeric: tabular-nums;
   }
 
   .send-button {
@@ -955,7 +972,7 @@
   /* On mobile the attach labels are hidden visually but kept in the
      accessibility tree so the buttons retain their accessible names. */
   @media (max-width: 768px) {
-    .attach-label {
+    .left-buttons :global(.attach-label) {
       position: absolute;
       width: 1px;
       height: 1px;

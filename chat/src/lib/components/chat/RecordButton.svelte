@@ -11,12 +11,16 @@
   let {
     tooltip,
     disabled,
+    active = $bindable(false),
     onRecorded,
+    onDiscarded,
     onError,
   }: {
     tooltip: string;
     disabled: boolean;
+    active?: boolean;
     onRecorded: (file: globalThis.File) => void;
+    onDiscarded: () => void;
     onError: (error: unknown) => void;
   } = $props();
 
@@ -38,6 +42,10 @@
   const elapsed = $derived(
     `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`,
   );
+
+  $effect(() => {
+    active = phase.name !== 'idle';
+  });
 
   async function record() {
     phase = { name: 'starting' };
@@ -70,13 +78,15 @@
   onDestroy(() => {
     destroyed = true;
     clearInterval(ticker);
-    if (phase.name === 'recording') phase.recording.stop();
+    if (phase.name !== 'recording') return;
+    phase.recording.stop();
+    onDiscarded();
   });
 </script>
 
 <Tooltip text={phase.name === 'recording' ? $t('chat.stopRecording') : tooltip}>
   <button
-    class="record-button"
+    class="attach-button"
     class:recording={phase.name === 'recording'}
     type="button"
     aria-label={phase.name === 'recording'
@@ -90,50 +100,7 @@
       <span>{elapsed}</span>
     {:else}
       <Mic size={18} />
-      <span class="record-label">{$t('chat.recordVoice')}</span>
+      <span class="attach-label">{$t('chat.recordVoice')}</span>
     {/if}
   </button>
 </Tooltip>
-
-<style>
-  .record-button {
-    background: none;
-    border: none;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    color: var(--color-text-secondary);
-    transition: color 0.2s;
-    font-size: 0.875rem;
-    height: 32px;
-  }
-
-  .record-button:hover {
-    color: var(--color-text-primary);
-  }
-
-  .record-button.recording {
-    color: var(--color-danger-text);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .record-button:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-  }
-
-  @media (max-width: 768px) {
-    .record-label {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      padding: 0;
-      margin: -1px;
-      overflow: hidden;
-      clip: rect(0, 0, 0, 0);
-      white-space: nowrap;
-      border: 0;
-    }
-  }
-</style>

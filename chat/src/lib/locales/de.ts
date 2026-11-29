@@ -199,6 +199,8 @@ export const de: Record<TranslationKey, string> = {
     'Das ausgewählte Modell unterstützt keine Datei-Uploads',
   'chat.recordVoice': 'Sprache aufnehmen',
   'chat.stopRecording': 'Aufnahme beenden',
+  'chat.stopRecordingFirst': 'Beende zuerst die Aufnahme',
+  'chat.recordingDiscarded': 'Die Sprachaufnahme wurde verworfen.',
   'chat.cannotTakePhotosGenerating':
     'Während der Antworterstellung können keine Fotos aufgenommen werden',
   'chat.noImageSupport': 'Das ausgewählte Modell unterstützt keine Bilder',
@@ -247,6 +249,9 @@ export const de: Record<TranslationKey, string> = {
   'error.noTranscriptionModel': 'Kein Transkriptionsmodell ist verfügbar.',
   'error.uploadAudio': 'Audio konnte nicht hochgeladen werden: {error}.',
   'error.recordVoice': 'Aufnahme fehlgeschlagen: {error}.',
+  'error.microphoneBlocked':
+    'Das Mikrofon ist blockiert. Erlaube es für diese Website in den Website-Einstellungen des Browsers.',
+  'error.microphoneMissing': 'Es wurde kein Mikrofon gefunden.',
   'error.uploadFile': 'Datei konnte nicht hochgeladen werden: {error}.',
   'error.unknown': 'Unbekannter Fehler',
   'error.chatNotFound': 'Chat nicht gefunden',
