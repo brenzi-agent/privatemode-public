@@ -44,6 +44,30 @@ test('static build protects every JavaScript module with SRI', async () => {
   }
 });
 
+test('static build allows only its own inline scripts', async () => {
+  const buildDir = process.env.WEB_APP_DIR ?? 'build';
+  const html = await readFile(join(buildDir, 'index.html'), 'utf8');
+  const meta = html.match(
+    /<meta http-equiv="Content-Security-Policy" content="([^"]+)">/,
+  );
+  expect(meta).not.toBeNull();
+  expect(meta!.index).toBeLessThan(html.indexOf('<script'));
+  const scriptSrc = meta![1]
+    .split('; ')
+    .find((directive) => directive.startsWith('script-src '));
+  expect(scriptSrc).toBeDefined();
+  expect(scriptSrc).not.toContain("'unsafe-inline'");
+  const scripts = [
+    ...html.matchAll(/<script(?: type="importmap")?>([\s\S]*?)<\/script>/g),
+  ];
+  expect(scripts.length).toBeGreaterThan(0);
+  expect(html.match(/<script\b/g)).toHaveLength(scripts.length);
+  for (const [, content] of scripts) {
+    const hash = createHash('sha256').update(content).digest('base64');
+    expect(scriptSrc).toContain(`'sha256-${hash}'`);
+  }
+});
+
 test('should provide localized system prompts for every model', () => {
   for (const model of Object.values(modelConfig)) {
     expect(model.systemPrompt.en).toContain(model.displayName);
@@ -679,6 +703,53 @@ test.describe('Anonymous limits', () => {
         exact: true,
       }),
     ).toBeVisible();
+  });
+});
+
+test.describe('Content security policy', () => {
+  test.beforeEach(async ({ page }) => {
+    await web.recordPolicyViolations(page);
+    await web.resetApp(page);
+  });
+
+  test('should run every page within the policy', async ({ page }) => {
+    const securityLink = page.locator('a.security-info[href="/security"]');
+    await expect(securityLink).toBeVisible({ timeout: 30000 });
+    await securityLink.click();
+    await expect(page.getByText('Manifest hash (SHA-256)')).toBeVisible({
+      timeout: 10000,
+    });
+    await page.locator('a[href="/settings"]').click();
+    await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
+    expect(await web.policyViolations(page)).toEqual([]);
+  });
+
+  test('should block remote images in answers', async ({ page }) => {
+    const imageURL = 'https://example.org/remote.png';
+    const chat = web.createTestChat({
+      messages: [
+        {
+          id: crypto.randomUUID(),
+          role: 'assistant',
+          content: `![remote](${imageURL})`,
+          timestamp: Date.now(),
+        },
+      ],
+    });
+    await web.injectTestChat(page, chat);
+    await page.reload();
+    await web.waitForAppReady(page);
+    await page
+      .locator('.chat-item-wrapper')
+      .filter({ hasText: 'Test Chat' })
+      .click();
+
+    await expect(
+      page.locator(`.message.assistant img[src="${imageURL}"]`),
+    ).toBeAttached();
+    await expect
+      .poll(() => web.policyViolations(page))
+      .toContain(`img-src ${imageURL}`);
   });
 });
 

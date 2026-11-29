@@ -13,6 +13,23 @@ export async function resetApp(page: Page): Promise<void> {
   await waitForAppReady(page);
 }
 
+export async function recordPolicyViolations(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const violations: string[] = [];
+    Object.defineProperty(window, 'policyViolations', { value: violations });
+    document.addEventListener('securitypolicyviolation', (event) => {
+      violations.push(`${event.effectiveDirective} ${event.blockedURI}`);
+    });
+  });
+}
+
+export async function policyViolations(page: Page): Promise<string[]> {
+  return page.evaluate(
+    () =>
+      (window as unknown as { policyViolations: string[] }).policyViolations,
+  );
+}
+
 export async function clearStorage(page: Page): Promise<void> {
   await page.evaluate(() => {
     localStorage.clear();
