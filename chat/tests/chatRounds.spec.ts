@@ -1,0 +1,202 @@
+import { expect, test } from '@playwright/test';
+import type OpenAI from 'openai';
+import {
+  runChatRounds,
+  settleToolSteps,
+  type ChatRequest,
+  type ToolDecision,
+  type ToolStep,
+  type WebTools,
+} from '../src/lib/chatRounds';
+import { WEB_SEARCH_TOOLS, parseWebToolCall } from '../src/lib/webTools';
+
+type Delta = OpenAI.ChatCompletionChunk.Choice.Delta;
+
+async function* replay(
+  deltas: Delta[],
+): AsyncIterable<OpenAI.ChatCompletionChunk> {
+  for (const delta of deltas) {
+    yield {
+      choices: [{ index: 0, delta, finish_reason: null }],
+    } as unknown as OpenAI.ChatCompletionChunk;
+  }
+}
+
+function searchCall(id: string, query: string): Delta {
+  return {
+    tool_calls: [
+      {
+        index: 0,
+        id,
+        function: {
+          name: 'searxng_web_search',
+          arguments: JSON.stringify({ query }),
+        },
+      },
+    ],
+  };
+}
+
+interface Harness {
+  bodies: ChatRequest[];
+  steps: ToolStep[];
+  runs: string[];
+  decisions: number;
+  start: (
+    decide: WebTools['decide'],
+    signal?: AbortSignal,
+  ) => ReturnType<typeof runChatRounds>;
+}
+
+function harness(rounds: Delta[][]): Harness {
+  const state: Harness = {
+    bodies: [],
+    steps: [],
+    runs: [],
+    decisions: 0,
+    start: (decide, signal = new AbortController().signal) =>
+      runChatRounds({
+        request: { model: 'test-model' },
+        messages: [{ role: 'user', content: 'Question' }],
+        stream: async (body) => {
+          state.bodies.push(structuredClone(body));
+          return replay(rounds[state.bodies.length - 1] ?? []);
+        },
+        tools: {
+          definitions: WEB_SEARCH_TOOLS,
+          parse: parseWebToolCall,
+          run: async (request) => {
+            state.runs.push(
+              request.tool === 'searxng_web_search'
+                ? request.query
+                : request.url,
+            );
+            return `results for ${state.runs.length}`;
+          },
+          decide: (step, decisionSignal) => {
+            state.decisions++;
+            return decide(step, decisionSignal);
+          },
+        },
+        onText: () => {},
+        onSteps: (steps) => {
+          state.steps = steps;
+        },
+        signal,
+      }),
+  };
+  return state;
+}
+
+test('chat rounds run no web tool before its approval', async () => {
+  const chat = harness([
+    [searchCall('call-1', 'privatemode')],
+    [{ content: 'Answer' }],
+  ]);
+  let approve: (decision: ToolDecision) => void = () => {};
+  const answer = chat.start(
+    () =>
+      new Promise<ToolDecision>((resolve) => {
+        approve = resolve;
+      }),
+  );
+
+  await expect.poll(() => chat.steps.map((step) => step.status)).toEqual([
+    'pending',
+  ]);
+  expect(chat.runs).toEqual([]);
+  expect(chat.bodies).toHaveLength(1);
+
+  approve('approve');
+  const result = await answer;
+
+  expect(chat.runs).toEqual(['privatemode']);
+  expect(result.content).toBe('Answer');
+  expect(chat.steps.map((step) => step.status)).toEqual(['done']);
+  expect(chat.bodies[1].messages.at(-1)).toEqual({
+    role: 'tool',
+    tool_call_id: 'call-1',
+    content: 'results for 1',
+  });
+});
+
+test('chat rounds answer without tools after a skipped call', async () => {
+  const chat = harness([
+    [searchCall('call-1', 'first')],
+    [{ content: 'Answer without search' }],
+  ]);
+
+  const result = await chat.start(async () => 'skip');
+
+  expect(chat.runs).toEqual([]);
+  expect(chat.steps.map((step) => step.status)).toEqual(['declined']);
+  expect(result.content).toBe('Answer without search');
+  expect(chat.bodies[1].tools).toEqual(WEB_SEARCH_TOOLS);
+  expect(chat.bodies[1].tool_choice).toBe('none');
+});
+
+test('chat rounds stop asking within an answer after approve all', async () => {
+  const chat = harness([
+    [searchCall('call-1', 'first')],
+    [searchCall('call-2', 'second')],
+    [{ content: 'Answer' }],
+  ]);
+
+  await chat.start(async () => 'approveAll');
+
+  expect(chat.decisions).toBe(1);
+  expect(chat.runs).toEqual(['first', 'second']);
+});
+
+test('chat rounds run nothing when the answer is stopped during approval', async () => {
+  const chat = harness([[searchCall('call-1', 'privatemode')]]);
+  const controller = new AbortController();
+  const answer = chat.start(
+    (_step, signal) =>
+      new Promise<ToolDecision>((_resolve, reject) => {
+        signal.addEventListener('abort', () =>
+          reject(new DOMException('Aborted', 'AbortError')),
+        );
+      }),
+    controller.signal,
+  );
+
+  await expect.poll(() => chat.steps.length).toBe(1);
+  controller.abort();
+
+  await expect(answer).rejects.toThrow('Aborted');
+  expect(chat.runs).toEqual([]);
+  expect(settleToolSteps(chat.steps).map((step) => step.status)).toEqual([
+    'declined',
+  ]);
+});
+
+test('web tool calls reject hidden characters and normalize addresses', () => {
+  expect(
+    parseWebToolCall('searxng_web_search', '{"query":"a\\u200bb"}'),
+  ).toBeNull();
+  expect(
+    parseWebToolCall('searxng_web_search', '{"query":"abc\\u202edef"}'),
+  ).toBeNull();
+  expect(
+    parseWebToolCall(
+      'searxng_web_search',
+      '{"query":" news ","time_range":"week","language":"de"}',
+    ),
+  ).toEqual({
+    tool: 'searxng_web_search',
+    query: 'news',
+    timeRange: 'week',
+    language: 'de',
+  });
+  expect(
+    parseWebToolCall('searxng_web_search', '{"query":"x","time_range":"ever"}'),
+  ).toEqual({ tool: 'searxng_web_search', query: 'x' });
+  expect(
+    parseWebToolCall('web_url_read', '{"url":"https://exämple.org/a b"}'),
+  ).toEqual({ tool: 'web_url_read', url: 'https://xn--exmple-cua.org/a%20b' });
+  expect(
+    parseWebToolCall('web_url_read', '{"url":"javascript:alert(1)"}'),
+  ).toBeNull();
+  expect(parseWebToolCall('searxng_instance_info', '{}')).toBeNull();
+});

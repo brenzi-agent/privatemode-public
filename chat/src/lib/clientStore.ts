@@ -1,8 +1,9 @@
 import type { ExportedSecret, PrivatemodeAIOptions } from 'privatemode-ai';
 import { PrivatemodeAI } from 'privatemode-ai';
 import { get, writable } from 'svelte/store';
-import { authIdentity, currentAuthSession } from './authStore';
+import { authIdentity, currentAuthentication } from './authStore';
 import { translate } from './i18n';
+import { promptCacheSaltFor } from './promptCacheSalt';
 
 export interface Model {
   id: string;
@@ -13,6 +14,7 @@ export interface Model {
 export type PrivatemodeClient = PrivatemodeAI;
 
 export const privatemodeClient = writable<PrivatemodeClient | null>(null);
+export const promptCacheSalt = writable<string | null>(null);
 export const clientReady = writable<boolean>(false);
 export const clientError = writable<string | null>(null);
 export const clientVerifying = writable<boolean>(true);
@@ -212,7 +214,11 @@ export async function initializeClient(): Promise<void> {
   modelsLoaded.set(false);
   modelsError.set(null);
   try {
-    const { identity, credential } = currentAuthSession();
+    const { identity, credential } = currentAuthentication();
+    const salt =
+      credential.type === 'apiKey'
+        ? await promptCacheSaltFor(credential.value)
+        : null;
     const configuredManifestBytes = import.meta.env
       .VITE_PRIVATEMODE_MANIFEST_BASE64
       ? Uint8Array.from(
@@ -276,12 +282,14 @@ export async function initializeClient(): Promise<void> {
     }
 
     setClient(client);
+    promptCacheSalt.set(salt);
     clientReady.set(true);
     loadModels().catch((e) => {
       console.error('Error loading models:', e);
     });
   } catch (e) {
     setClient(null);
+    promptCacheSalt.set(null);
     clientError.set(
       e instanceof Error
         ? e.message

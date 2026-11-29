@@ -50,8 +50,10 @@ Optionally, these environment variables can be specified:
 - `VITE_SEARCH_MCP_URL`: Offer web search through this
   [mcp-searxng](https://github.com/ihor-sokoliuk/mcp-searxng) server, for
   example `https://search.example.com/mcp`. Its access token is entered
-  under Settings and kept in the browser; each search and page read waits
-  for the user's approval.
+  under Settings and kept in the browser. With an API key saved, web search
+  is turned on per chat; each search and page read waits for the user's
+  approval, until "Approve all in this chat" lets that chat's calls run
+  without asking until the page reloads.
 
 ### Running against a custom Privatemode deployment
 

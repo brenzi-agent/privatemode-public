@@ -4,6 +4,8 @@ import { storedSecret } from './secretStore';
 
 export const SEARCH_MCP_URL: string = import.meta.env.VITE_SEARCH_MCP_URL ?? '';
 
+export type WebSearchState = 'off' | 'ask' | 'auto';
+
 const storedSearchToken = storedSecret('privatemode_search_token');
 
 export const searchToken = storedSearchToken.value;

@@ -30,9 +30,8 @@
   interface SecretField {
     label: string;
     placeholder: string;
-    activeText: string;
+    activeText: string | null;
     removeLabel: string;
-    saved: boolean;
     input: { value: string };
     onSave: () => void;
     onRemove: () => void;
@@ -133,8 +132,8 @@
 </script>
 
 {#snippet secretField(field: SecretField)}
-  {#if field.saved}
-    <p class="api-key-active">{field.activeText}</p>
+  {#if field.activeText !== null}
+    <p class="secret-active">{field.activeText}</p>
     <button
       onclick={field.onRemove}
       class="cancel-btn"
@@ -143,14 +142,14 @@
     </button>
   {:else}
     <form
-      class="api-key-form"
+      class="secret-form"
       onsubmit={(event) => {
         event.preventDefault();
         field.onSave();
       }}
     >
       <input
-        class="api-key-input"
+        class="secret-input"
         type="password"
         autocomplete="off"
         spellcheck="false"
@@ -159,7 +158,7 @@
         bind:value={field.input.value}
       />
       <button
-        class="theme-option api-key-save"
+        class="theme-option secret-save"
         type="submit"
         disabled={field.input.value.trim() === ''}
       >
@@ -197,10 +196,9 @@
         placeholder: $t('settings.apiKeyPlaceholder'),
         activeText:
           $apiKey === null
-            ? ''
+            ? null
             : $t('settings.apiKeyActive', { suffix: $apiKey.slice(-4) }),
         removeLabel: $t('settings.apiKeyRemove'),
-        saved: $apiKey !== null,
         input: apiKeyInput,
         onSave: handleSaveApiKey,
         onRemove: removeApiKey,
@@ -216,9 +214,9 @@
         {@render secretField({
           label: $t('settings.webSearchToken'),
           placeholder: $t('settings.webSearchTokenPlaceholder'),
-          activeText: $t('settings.webSearchTokenActive'),
+          activeText:
+            $searchToken === null ? null : $t('settings.webSearchTokenActive'),
           removeLabel: $t('settings.webSearchTokenRemove'),
-          saved: $searchToken !== null,
           input: searchTokenInput,
           onSave: handleSaveSearchToken,
           onRemove: removeSearchToken,
@@ -408,18 +406,18 @@
     color: var(--color-accent);
   }
 
-  .api-key-active {
+  .secret-active {
     margin: 0 0 16px 0;
     color: var(--color-text-heading);
     font-size: 14px;
   }
 
-  .api-key-form {
+  .secret-form {
     display: flex;
     gap: 8px;
   }
 
-  .api-key-input {
+  .secret-input {
     flex: 1;
     min-width: 0;
     padding: 10px 12px;
@@ -431,11 +429,11 @@
     font-family: 'Inter Variable', sans-serif;
   }
 
-  .api-key-save {
+  .secret-save {
     width: auto;
   }
 
-  .api-key-save:disabled {
+  .secret-save:disabled {
     cursor: not-allowed;
     opacity: 0.5;
   }

@@ -21,12 +21,9 @@
   import ThinkingToggle from './ThinkingToggle.svelte';
   import WebSearchToggle from './WebSearchToggle.svelte';
   import { webSearchAvailable } from '#lib/searchStore.js';
-  import { promptCacheSalt } from '#lib/promptCacheSalt.js';
-  import {
-    WEB_SEARCH_TOOLS,
-    parseWebToolCall,
-    runWebTool,
-  } from '#lib/webSearch.js';
+  import type { WebSearchState } from '#lib/searchStore.js';
+  import { runWebTool } from '#lib/webSearch.js';
+  import { WEB_SEARCH_TOOLS, parseWebToolCall } from '#lib/webTools.js';
   import { chatStore } from '#lib/chatStore.js';
   import type { AttachedFile, AttachedImage, Message } from '#lib/chatStore.js';
   import { countWords } from '#lib/chatStore.js';
@@ -36,6 +33,7 @@
     models as modelsStore,
     modelsLoaded,
     modelsLoading,
+    promptCacheSalt,
   } from '#lib/clientStore.js';
   import type { PrivatemodeClient } from '#lib/clientStore.js';
   import {
@@ -125,7 +123,13 @@
     ? $chatStore.find((c) => c.id === currentChatId)
     : null;
   $: activeModel = currentChat?.modelId ?? selectedModel;
-  $: webSearchOn = currentChat?.webSearch !== undefined;
+  const autoApprovedChats = chatStore.autoApprovedChats;
+  let webSearchState: WebSearchState = 'off';
+  $: webSearchState = !currentChat?.webSearch
+    ? 'off'
+    : $autoApprovedChats.has(currentChat.id)
+      ? 'auto'
+      : 'ask';
   $: chatHasError = currentChat?.hasError ?? false;
   $: chatModelUnavailable =
     $modelsLoaded &&
@@ -314,7 +318,7 @@
               run: runWebTool,
             }
           : undefined,
-        promptCacheSalt: $isLimitedMode ? undefined : promptCacheSalt(),
+        promptCacheSalt: $promptCacheSalt ?? undefined,
         signal: abortController.signal,
       });
     } catch (error) {
@@ -339,7 +343,8 @@
       chatId = chatStore.createChat();
       onChatCreated(chatId);
     }
-    chatStore.setWebSearch(chatId, webSearchOn ? null : 'ask');
+    if (webSearchState === 'auto') chatStore.askForEachToolCall(chatId);
+    else chatStore.setWebSearch(chatId, webSearchState === 'off');
   }
 
   function stopGeneration() {
@@ -738,7 +743,7 @@
         {/if}
         {#if $webSearchAvailable}
           <WebSearchToggle
-            active={webSearchOn}
+            state={webSearchState}
             disabled={isGenerating}
             onToggle={toggleWebSearch}
           />

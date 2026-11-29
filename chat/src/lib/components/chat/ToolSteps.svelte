@@ -1,7 +1,7 @@
 <script lang="ts">
   import { FileText, Search } from 'lucide-svelte';
   import { chatStore } from '#lib/chatStore.js';
-  import type { ToolStep, ToolStepStatus } from '#lib/chatStore.js';
+  import type { ToolStep, ToolStepStatus } from '#lib/chatRounds.js';
   import { t } from '#lib/i18n.js';
   import type { TranslationKey } from '#lib/locales/en.js';
 
@@ -25,36 +25,39 @@
       class="tool-step"
       data-status={step.status}
     >
-      <div class="tool-step-header">
-        {#if step.request.tool === 'searxng_web_search'}
+      {#if step.request.tool === 'searxng_web_search'}
+        <div class="tool-step-header">
           <Search
             size={14}
             aria-hidden="true"
           />
           <span class="tool-step-kind">{$t('webSearch.search')}</span>
-        {:else}
+          <span class="tool-step-status">{$t(STATUS_LABELS[step.status])}</span>
+        </div>
+        <p class="tool-step-target">{step.request.query}</p>
+        {#if step.request.timeRange}
+          <p class="tool-step-detail">
+            {$t('webSearch.timeRange', { value: step.request.timeRange })}
+          </p>
+        {/if}
+        {#if step.request.language}
+          <p class="tool-step-detail">
+            {$t('webSearch.language', { value: step.request.language })}
+          </p>
+        {/if}
+      {:else}
+        <div class="tool-step-header">
           <FileText
             size={14}
             aria-hidden="true"
           />
           <span class="tool-step-kind">{$t('webSearch.read')}</span>
-        {/if}
-        <span class="tool-step-status">{$t(STATUS_LABELS[step.status])}</span>
-      </div>
-      {#if step.request.tool === 'searxng_web_search'}
-        <p class="tool-step-target">{step.request.query}</p>
-        {#if step.request.timeRange}
-          <p class="tool-step-option">
-            {$t('webSearch.timeRange', { value: step.request.timeRange })}
-          </p>
-        {/if}
-        {#if step.request.language}
-          <p class="tool-step-option">
-            {$t('webSearch.language', { value: step.request.language })}
-          </p>
-        {/if}
-      {:else}
+          <span class="tool-step-status">{$t(STATUS_LABELS[step.status])}</span>
+        </div>
         <p class="tool-step-target">{step.request.url}</p>
+      {/if}
+      {#if step.error}
+        <p class="tool-step-detail">{step.error}</p>
       {/if}
       {#if step.status === 'pending'}
         <div class="tool-step-actions">
@@ -128,9 +131,10 @@
     color: var(--color-text-primary);
   }
 
-  .tool-step-option {
+  .tool-step-detail {
     margin: 0.25rem 0 0 0;
     color: var(--color-text-secondary);
+    overflow-wrap: anywhere;
   }
 
   .tool-step-actions {

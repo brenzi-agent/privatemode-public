@@ -119,7 +119,10 @@ export const en = {
     '{action} (extended) thinking mode. This lets the model reason more deeply about the request before providing a response',
   'chat.enable': 'Enable',
   'chat.disable': 'Disable',
-  'chat.webSearchOn': 'Web search is on in this chat. Turn it off',
+  'chat.webSearchOn':
+    'Web search is on in this chat; each call waits for your approval. Turn it off',
+  'chat.webSearchAuto':
+    'Web search runs without approval in this chat until you reload. Ask again for each call',
   'chat.webSearchOff': 'Turn on web search for this chat',
   'webSearch.systemPrompt':
     'You can search the web with searxng_web_search and read web pages with web_url_read. The user approves each call. Use them only when the request needs current or external information, and cite the URLs you used. Today is {date}.',

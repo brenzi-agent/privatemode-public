@@ -2,26 +2,36 @@
   import { Globe } from 'lucide-svelte';
   import Tooltip from '../common/Tooltip.svelte';
   import { t } from '#lib/i18n.js';
+  import type { WebSearchState } from '#lib/searchStore.js';
 
   let {
-    active,
+    state,
     disabled = false,
     onToggle,
-  }: { active: boolean; disabled?: boolean; onToggle: () => void } = $props();
+  }: {
+    state: WebSearchState;
+    disabled?: boolean;
+    onToggle: () => void;
+  } = $props();
 
   const label = $derived(
-    active ? $t('chat.webSearchOn') : $t('chat.webSearchOff'),
+    state === 'off'
+      ? $t('chat.webSearchOff')
+      : state === 'ask'
+        ? $t('chat.webSearchOn')
+        : $t('chat.webSearchAuto'),
   );
 </script>
 
 <Tooltip text={label}>
   <button
     class="web-search-toggle"
-    class:active
+    class:active={state !== 'off'}
+    class:auto={state === 'auto'}
     type="button"
     {disabled}
     aria-label={label}
-    aria-pressed={active}
+    aria-pressed={state !== 'off'}
     onclick={onToggle}
   >
     <Globe size={18} />
@@ -32,12 +42,14 @@
   .web-search-toggle {
     background: none;
     border: none;
+    border-radius: 999px;
     cursor: pointer;
     display: flex;
     align-items: center;
     color: var(--color-text-secondary);
     transition: color 0.2s;
     height: 32px;
+    padding: 0 6px;
   }
 
   .web-search-toggle:hover {
@@ -46,6 +58,11 @@
 
   .web-search-toggle.active {
     color: var(--color-accent);
+  }
+
+  .web-search-toggle.auto {
+    color: var(--color-bg-surface);
+    background: var(--color-accent);
   }
 
   .web-search-toggle:disabled {

@@ -1,34 +1,16 @@
-const PROMPT_CACHE_SALT_STORAGE_KEY = 'privatemode_prompt_cache_salt';
-const VALID_SALT = /^[A-Za-z0-9_-]{43}$/;
+const SALT_LABEL = 'privatemode/prompt-cache-salt/v1';
 
-let pageSalt: string | null = null;
-
-function randomSalt(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(32));
-  return btoa(String.fromCharCode(...bytes))
-    .replaceAll('+', '-')
-    .replaceAll('/', '_')
-    .replace(/=+$/, '');
-}
-
-export function promptCacheSalt(): string {
-  try {
-    const stored = localStorage.getItem(PROMPT_CACHE_SALT_STORAGE_KEY);
-    if (stored !== null && VALID_SALT.test(stored)) return stored;
-    const salt = randomSalt();
-    localStorage.setItem(PROMPT_CACHE_SALT_STORAGE_KEY, salt);
-    return salt;
-  } catch {
-    pageSalt ??= randomSalt();
-    return pageSalt;
-  }
-}
-
-export function rotatePromptCacheSalt(): void {
-  pageSalt = null;
-  try {
-    localStorage.removeItem(PROMPT_CACHE_SALT_STORAGE_KEY);
-  } catch (error) {
-    console.warn('The prompt cache salt could not be removed:', error);
-  }
+export async function promptCacheSaltFor(apiKey: string): Promise<string> {
+  const encoder = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    'raw',
+    encoder.encode(apiKey),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign'],
+  );
+  const mac = await crypto.subtle.sign('HMAC', key, encoder.encode(SALT_LABEL));
+  return Array.from(new Uint8Array(mac), (byte) =>
+    byte.toString(16).padStart(2, '0'),
+  ).join('');
 }

@@ -127,7 +127,10 @@ export const de: Record<TranslationKey, string> = {
     '(Erweiterten) Denkmodus {action}. Dadurch kann das Modell die Anfrage vor der Antwort gründlicher durchdenken',
   'chat.enable': 'aktivieren',
   'chat.disable': 'deaktivieren',
-  'chat.webSearchOn': 'Die Websuche ist in diesem Chat aktiv. Ausschalten',
+  'chat.webSearchOn':
+    'Die Websuche ist in diesem Chat aktiv; jeder Aufruf wartet auf deine Freigabe. Ausschalten',
+  'chat.webSearchAuto':
+    'Die Websuche läuft in diesem Chat bis zum Neuladen ohne Freigabe. Wieder bei jedem Aufruf fragen',
   'chat.webSearchOff': 'Websuche für diesen Chat einschalten',
   'webSearch.systemPrompt':
     'Du kannst mit searxng_web_search im Web suchen und mit web_url_read Webseiten lesen. Der Benutzer gibt jeden Aufruf frei. Nutze sie nur, wenn die Anfrage aktuelle oder externe Informationen braucht, und nenne die URLs, die du verwendet hast. Heute ist der {date}.',
