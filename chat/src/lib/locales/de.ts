@@ -79,14 +79,14 @@ export const de: Record<TranslationKey, string> = {
   'settings.apiKeyRemove': 'API-Schlüssel entfernen',
   'settings.webSearch': 'Websuche',
   'settings.webSearchDescription':
-    'Sind ein API-Schlüssel und dieses Token gespeichert, kann das Modell im Web suchen und Seiten lesen. Jeder Aufruf wartet auf deine Freigabe, ausser du erlaubst sie in einem Chat mit dem Globus-Knopf immer. Jede Suchanfrage und jede Seitenadresse geht im Klartext von diesem Browser an {host} und von dort an Suchmaschinen und Websites. Das Zugriffstoken von {host} wird nur in diesem Browser gespeichert.',
+    'Sind ein API-Schlüssel und dieses Token gespeichert, kann das Modell im Web suchen und Seiten lesen. Jeder Aufruf wartet auf deine Freigabe, ausser sein Chat erlaubt sie immer: mit dem Globus-Knopf oder von Beginn an mit der Option unten. Jede Suchanfrage und jede Seitenadresse geht im Klartext von diesem Browser an {host} und von dort an Suchmaschinen und Websites. Das Zugriffstoken von {host} wird nur in diesem Browser gespeichert.',
   'settings.webSearchToken': 'Zugriffstoken der Suche',
   'settings.webSearchTokenPlaceholder': 'Zugriffstoken einfügen',
   'settings.webSearchTokenActive':
     'Ein Zugriffstoken ist in diesem Browser gespeichert.',
   'settings.webSearchTokenRemove': 'Zugriffstoken entfernen',
   'settings.webAccessInNewChats':
-    'Websuchen und Seitenaufrufe in neuen Chats. Der Globus-Knopf in einem Chat ändert dies für diesen Chat.',
+    'Websuchen und Seitenaufrufe in neuen Chats. Bestehende Chats behalten ihre Einstellung, und ein abgezweigter Chat übernimmt die Einstellung seines Ursprungs; der Globus-Knopf in einem Chat ändert sie für diesen Chat.',
   'settings.webAccessInNewChatsAsk': 'Vor jedem nachfragen',
   'settings.webAccessInNewChatsAllow': 'Immer erlauben',
   'settings.invite': 'Einladungslink',

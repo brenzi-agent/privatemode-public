@@ -53,7 +53,8 @@ Optionally, these environment variables can be specified:
   under Settings and kept in the browser. With an API key and the token
   saved, the model can search and read pages; each call waits for the
   user's approval, unless the globe button in the composer always allows
-  them in that chat.
+  them in that chat. Settings → Web search sets whether new chats start
+  with the globe on; a branched chat keeps the setting of its source.
 
 ### Running against a custom Privatemode deployment
 

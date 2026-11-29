@@ -19,17 +19,30 @@ const WEB_ACCESS_IN_NEW_CHATS_KEY = 'privatemode_web_access_in_new_chats';
 function createWebAccessInNewChatsStore() {
   const store = writable<boolean>(
     typeof localStorage !== 'undefined' &&
-      localStorage.getItem(WEB_ACCESS_IN_NEW_CHATS_KEY) === 'allowed',
+      localStorage.getItem(WEB_ACCESS_IN_NEW_CHATS_KEY) === 'true',
   );
+
+  if (typeof window !== 'undefined') {
+    window.addEventListener('storage', (event) => {
+      if (event.storageArea !== localStorage) return;
+      if (event.key !== null && event.key !== WEB_ACCESS_IN_NEW_CHATS_KEY) {
+        return;
+      }
+      store.set(event.newValue === 'true');
+    });
+  }
 
   return {
     subscribe: store.subscribe,
     set(allowed: boolean) {
       store.set(allowed);
-      if (allowed) {
-        localStorage.setItem(WEB_ACCESS_IN_NEW_CHATS_KEY, 'allowed');
-      } else {
-        localStorage.removeItem(WEB_ACCESS_IN_NEW_CHATS_KEY);
+      try {
+        localStorage.setItem(WEB_ACCESS_IN_NEW_CHATS_KEY, String(allowed));
+      } catch (error) {
+        console.warn(
+          `${WEB_ACCESS_IN_NEW_CHATS_KEY} is kept for this page only:`,
+          error,
+        );
       }
     },
   };

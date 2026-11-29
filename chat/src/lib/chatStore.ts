@@ -278,9 +278,6 @@ function createChatStore() {
     },
   });
 
-  const webAccessOfNewChat = (): Pick<Chat, 'alwaysAllowWebAccess'> =>
-    get(webAccessAllowedInNewChats) ? { alwaysAllowWebAccess: true } : {};
-
   const saveCurrentChatId = (chatId: string | null) => {
     if (typeof window !== 'undefined') {
       if (chatId) {
@@ -343,7 +340,7 @@ function createChatStore() {
         updatedAt: now,
         lastUserMessageAt: now,
         wordCount: 0,
-        ...webAccessOfNewChat(),
+        ...(get(webAccessAllowedInNewChats) && { alwaysAllowWebAccess: true }),
       };
 
       update((chats) => {
@@ -593,7 +590,7 @@ function createChatStore() {
         lastUserMessageAt: now,
         wordCount: calculateChatWordCount(branchedMessages),
         modelId,
-        ...webAccessOfNewChat(),
+        ...(sourceChat.alwaysAllowWebAccess && { alwaysAllowWebAccess: true }),
       };
 
       let saved = false;

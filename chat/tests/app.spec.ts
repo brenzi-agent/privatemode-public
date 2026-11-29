@@ -847,9 +847,23 @@ test.describe('Web search', () => {
           }[]
         ).map((chat) => chat.alwaysAllowWebAccess === true),
       );
-    await web.injectTestChat(page, web.createTestChat());
+    await web.injectTestChat(
+      page,
+      web.createTestChat({
+        messages: [
+          {
+            id: crypto.randomUUID(),
+            role: 'assistant',
+            content: 'Answer',
+            timestamp: Date.now(),
+          },
+        ],
+      }),
+    );
     await page.reload();
     await web.waitForAppReady(page);
+    await page.locator('.new-chat-btn').click();
+    await expect.poll(allowedChats).toEqual([false, false]);
 
     await page.locator('a[href="/settings"]').click();
     const section = settingsSection(page, 'Web search');
@@ -857,19 +871,24 @@ test.describe('Web search', () => {
     const ask = section.getByRole('button', { name: 'Ask before each one' });
     await expect(ask).toHaveAttribute('aria-pressed', 'true');
     await allow.click();
+    await page.reload();
     await expect(allow).toHaveAttribute('aria-pressed', 'true');
     await page.locator('.new-chat-btn').click();
-    await expect.poll(allowedChats).toEqual([false, true]);
+    await expect.poll(allowedChats).toEqual([false, false, true]);
+
+    await page
+      .locator('.chat-item-wrapper')
+      .filter({ hasText: 'Test Chat' })
+      .click();
+    await page.locator('.message.assistant .branch-message-button').click();
+    await expect.poll(allowedChats).toEqual([false, false, true, false]);
 
     await page.locator('a[href="/settings"]').click();
     await ask.click();
     await page.locator('.new-chat-btn').click();
-    await expect.poll(allowedChats).toEqual([false, true, false]);
-    expect(
-      await page.evaluate(() =>
-        localStorage.getItem('privatemode_web_access_in_new_chats'),
-      ),
-    ).toBeNull();
+    await expect
+      .poll(allowedChats)
+      .toEqual([false, false, true, false, false]);
   });
 
   test('should show the full query and address of each web access', async ({
