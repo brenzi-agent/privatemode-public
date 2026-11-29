@@ -70,7 +70,7 @@ const ALLOWED_TAGS = [
   'ul',
 ];
 const ALLOWED_ATTRIBUTES = ['align', 'class', 'href', 'start', 'title'];
-const ALLOWED_CLASS = /^(hljs(-[\w-]+)?|language-[\w+#.-]+)$/;
+const ALLOWED_CLASS = /^(hljs(-[\w-]+)?|language-[\w+#.-]+|[a-z]+_+)$/;
 
 if (DOMPurify.isSupported) {
   DOMPurify.addHook('uponSanitizeAttribute', (_node, data) => {
