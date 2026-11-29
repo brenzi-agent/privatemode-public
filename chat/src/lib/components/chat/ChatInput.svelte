@@ -43,7 +43,7 @@
   } from '#lib/transcriptionStore.js';
   import {
     SUPPORTED_IMAGE_TYPES,
-    attachableTypes,
+    fileInputAccept,
     classifyFiles,
     extractDocumentText,
     readImageAsAttached,
@@ -80,6 +80,7 @@
     typeof MediaRecorder !== 'undefined' &&
     typeof navigator.mediaDevices?.getUserMedia === 'function';
   let recordingVoice = false;
+  let failedRecording: globalThis.File | null = null;
   let isUploadingDocuments = false;
   let audioUploads = 0;
   let attachedFiles: AttachedFile[] = [];
@@ -252,13 +253,13 @@
       : answerRunning
         ? $t('chat.cannotRecordGenerating')
         : !supportsFileUploads
-          ? $t('chat.noAudioSupport')
+          ? $t('chat.noFileUploadSupport')
           : !selectedTranscriptionModel
             ? $modelsLoaded
               ? $t('chat.noTranscriptionModel')
               : $t('chat.transcriptionModelsLoading')
             : $t('chat.recordVoice');
-  $: fileAccept = attachableTypes(supportsFileUploads, supportsVision);
+  $: fileAccept = fileInputAccept(supportsFileUploads, supportsVision);
 
   function autoResize() {
     if (textarea) {
@@ -403,12 +404,16 @@
       });
   }
 
-  async function uploadAudioFiles(files: globalThis.File[]) {
-    if ($isLimitedMode || files.length === 0) return;
+  async function transcribeRecording(file: globalThis.File) {
+    failedRecording = (await uploadAudioFiles([file])) ? null : file;
+  }
+
+  async function uploadAudioFiles(files: globalThis.File[]): Promise<boolean> {
+    if ($isLimitedMode || files.length === 0) return false;
     const client = privatemodeAIClient;
     if (!client) {
       showErrorToast($t('error.connecting'));
-      return;
+      return false;
     }
     const model = selectedTranscriptionModel;
     if (!model) {
@@ -417,7 +422,7 @@
           ? $t('error.transcriptionLoading')
           : $t('error.noTranscriptionModel'),
       );
-      return;
+      return false;
     }
     audioUploads++;
     try {
@@ -425,6 +430,7 @@
         const attached = await transcribeAudio(client, f, model);
         attachedFiles = [...attachedFiles, attached];
       }
+      return true;
     } catch (error) {
       console.error('Error uploading audio:', error);
       showErrorToast(
@@ -433,6 +439,7 @@
         }),
         error,
       );
+      return false;
     } finally {
       audioUploads--;
     }
@@ -610,6 +617,26 @@
         {/each}
       </div>
     {/if}
+    {#if failedRecording}
+      {@const recording = failedRecording}
+      <div
+        class="failed-recording"
+        role="alert"
+      >
+        <span>{$t('chat.recordingFailed')}</span>
+        <button
+          type="button"
+          disabled={isUploadingAudio}
+          onclick={() => transcribeRecording(recording)}
+          >{$t('chat.retryTranscription')}</button
+        >
+        <button
+          type="button"
+          onclick={() => (failedRecording = null)}
+          >{$t('chat.discardRecording')}</button
+        >
+      </div>
+    {/if}
     <textarea
       bind:this={textarea}
       bind:value={message}
@@ -687,8 +714,8 @@
                 isUploadingAudio ||
                 !supportsFileUploads ||
                 !selectedTranscriptionModel}
-              bind:active={recordingVoice}
-              onRecorded={(file) => uploadAudioFiles([file])}
+              onRecordingChange={(recording) => (recordingVoice = recording)}
+              onRecorded={transcribeRecording}
               onDiscarded={() => showToast($t('chat.recordingDiscarded'))}
               onError={showRecordingError}
             />
@@ -859,6 +886,16 @@
     font-size: 0.75rem;
   }
 
+  .failed-recording {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--color-text-secondary);
+    font-size: 0.875rem;
+  }
+
+  .failed-recording button,
   .anonymous-limits button {
     border: none;
     padding: 0;
@@ -869,7 +906,12 @@
     cursor: pointer;
   }
 
-  .left-buttons .guest-attach {
+  .failed-recording button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .guest-attach {
     gap: 0.375rem;
   }
 

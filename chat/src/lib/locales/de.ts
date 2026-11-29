@@ -87,7 +87,7 @@ export const de: Record<TranslationKey, string> = {
   'settings.webSearchTokenRemove': 'Zugriffstoken entfernen',
   'settings.webAccessInNewChats':
     'Websuchen und Seitenaufrufe in neuen Chats. Bestehende Chats behalten ihre Einstellung, und ein abgezweigter Chat übernimmt die Einstellung seines Ursprungs; der Globus-Knopf in einem Chat ändert sie für diesen Chat.',
-  'settings.webAccessInNewChatsAsk': 'Vor jedem nachfragen',
+  'settings.webAccessInNewChatsAsk': 'Vor jedem Aufruf nachfragen',
   'settings.webAccessInNewChatsAllow': 'Immer erlauben',
   'settings.invite': 'Einladungslink',
   'settings.inviteDescription':
@@ -147,7 +147,7 @@ export const de: Record<TranslationKey, string> = {
   'chat.webAccessAsk':
     'Websuchen und Seitenaufrufe warten in diesem Chat auf deine Freigabe. Immer erlauben',
   'chat.webAccessAllowed':
-    'Websuchen und Seitenaufrufe laufen in diesem Chat ohne Nachfrage. Vor jedem nachfragen',
+    'Websuchen und Seitenaufrufe laufen in diesem Chat ohne Nachfrage. Vor jedem Aufruf nachfragen',
   'webSearch.systemPrompt':
     'Du kannst mit searxng_web_search im Web suchen und mit web_url_read Webseiten lesen. Nutze sie, wenn die Anfrage aktuelle oder externe Informationen braucht, und nenne die URLs, die du verwendet hast. Der Benutzer kann einen Aufruf ablehnen. Heute ist der {date}.',
   'webSearch.steps': 'Webzugriffe',
@@ -201,6 +201,9 @@ export const de: Record<TranslationKey, string> = {
   'chat.stopRecording': 'Aufnahme beenden',
   'chat.stopRecordingFirst': 'Beende zuerst die Aufnahme',
   'chat.recordingDiscarded': 'Die Sprachaufnahme wurde verworfen.',
+  'chat.recordingFailed': 'Die Sprachaufnahme konnte nicht transkribiert werden.',
+  'chat.retryTranscription': 'Erneut versuchen',
+  'chat.discardRecording': 'Verwerfen',
   'chat.cannotTakePhotosGenerating':
     'Während der Antworterstellung können keine Fotos aufgenommen werden',
   'chat.noImageSupport': 'Das ausgewählte Modell unterstützt keine Bilder',
@@ -208,7 +211,6 @@ export const de: Record<TranslationKey, string> = {
   'chat.uploadingAudio': 'Audio wird hochgeladen ...',
   'chat.cannotRecordGenerating':
     'Während der Antworterstellung kann nicht aufgenommen werden',
-  'chat.noAudioSupport': 'Das ausgewählte Modell unterstützt kein Audio',
   'chat.noTranscriptionModel': 'Kein Transkriptionsmodell ist verfügbar',
   'chat.transcriptionModelsLoading':
     'Transkriptionsmodelle werden noch geladen',
@@ -250,7 +252,7 @@ export const de: Record<TranslationKey, string> = {
   'error.uploadAudio': 'Audio konnte nicht hochgeladen werden: {error}.',
   'error.recordVoice': 'Aufnahme fehlgeschlagen: {error}.',
   'error.microphoneBlocked':
-    'Das Mikrofon ist blockiert. Erlaube es für diese Website in den Website-Einstellungen des Browsers.',
+    'Das Mikrofon ist blockiert. Erlaube es für diese Website in den Website-Einstellungen des Browsers und für den Browser in den Datenschutzeinstellungen des Geräts.',
   'error.microphoneMissing': 'Es wurde kein Mikrofon gefunden.',
   'error.uploadFile': 'Datei konnte nicht hochgeladen werden: {error}.',
   'error.unknown': 'Unbekannter Fehler',

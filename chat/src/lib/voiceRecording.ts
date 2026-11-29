@@ -1,4 +1,4 @@
-const MAX_RECORDING_MS = 3600 * 1000;
+const MAX_RECORDING_MS = 59 * 60 * 1000;
 const CHUNK_MS = 1000;
 const STOP_TIMEOUT_MS = 2000;
 const AUDIO_BITS_PER_SECOND = 32_000;
@@ -23,6 +23,9 @@ export async function startVoiceRecording(): Promise<VoiceRecording> {
     );
     const startedAt = new Date();
     recorder.start(CHUNK_MS);
+    const wakeLock = navigator.wakeLock
+      ?.request('screen')
+      .catch(() => undefined);
 
     let resolveFile: (file: globalThis.File) => void = () => {};
     const file = new Promise<globalThis.File>((resolve) => {
@@ -34,6 +37,7 @@ export async function startVoiceRecording(): Promise<VoiceRecording> {
       finished = true;
       clearTimeout(limit);
       release();
+      wakeLock?.then((lock) => lock?.release());
       const type = recorder.mimeType.split(';')[0] || 'audio/webm';
       const time = startedAt.toTimeString().slice(0, 8).replaceAll(':', '-');
       const name = `voice-recording-${time}.${type.split('/')[1]}`;

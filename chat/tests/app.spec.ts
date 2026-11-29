@@ -900,6 +900,35 @@ test.describe('Web search', () => {
       .toEqual([false, true, false, true, false, true, false]);
   });
 
+  test('should start new chats with the web access chosen in another tab', async ({
+    page,
+  }) => {
+    const otherTab = await page.context().newPage();
+    await otherTab.goto('/settings');
+    await page.locator('a[href="/settings"]').click();
+    await settingsSection(page, 'Web search')
+      .getByRole('button', { name: 'Always allow' })
+      .click();
+
+    await expect(
+      settingsSection(otherTab, 'Web search').getByRole('button', {
+        name: 'Always allow',
+      }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    await otherTab.locator('.new-chat-btn').click();
+    await expect
+      .poll(() =>
+        otherTab.evaluate(() =>
+          (
+            JSON.parse(localStorage.getItem('privatemode_chats') ?? '[]') as {
+              alwaysAllowWebAccess?: boolean;
+            }[]
+          ).map((chat) => chat.alwaysAllowWebAccess === true),
+        ),
+      )
+      .toEqual([true]);
+  });
+
   test('should show the full query and address of each web access', async ({
     page,
   }) => {

@@ -11,7 +11,6 @@ export const SUPPORTED_IMAGE_TYPES = [
 ];
 
 export const SUPPORTED_AUDIO_EXTENSIONS = [
-  '.3gp',
   '.aac',
   '.flac',
   '.m4a',
@@ -46,7 +45,7 @@ const DOCUMENT_EXTENSIONS = [
   '.rtf',
 ];
 
-export function attachableTypes(
+export function fileInputAccept(
   supportsFileUploads: boolean,
   supportsVision: boolean,
 ): string {

@@ -11,14 +11,14 @@
   let {
     tooltip,
     disabled,
-    active = $bindable(false),
+    onRecordingChange,
     onRecorded,
     onDiscarded,
     onError,
   }: {
     tooltip: string;
     disabled: boolean;
-    active?: boolean;
+    onRecordingChange: (recording: boolean) => void;
     onRecorded: (file: globalThis.File) => void;
     onDiscarded: () => void;
     onError: (error: unknown) => void;
@@ -43,10 +43,6 @@
     `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`,
   );
 
-  $effect(() => {
-    active = phase.name !== 'idle';
-  });
-
   async function record() {
     phase = { name: 'starting' };
     let recording: VoiceRecording;
@@ -63,11 +59,14 @@
     }
     now = Date.now();
     phase = { name: 'recording', recording, startedAt: now };
+    onRecordingChange(true);
     ticker = setInterval(() => (now = Date.now()), 1000);
     const file = await recording.file;
     clearInterval(ticker);
     phase = { name: 'idle' };
-    if (!destroyed) onRecorded(file);
+    if (destroyed) return;
+    onRecordingChange(false);
+    onRecorded(file);
   }
 
   function toggle() {
@@ -80,6 +79,7 @@
     clearInterval(ticker);
     if (phase.name !== 'recording') return;
     phase.recording.stop();
+    onRecordingChange(false);
     onDiscarded();
   });
 </script>
